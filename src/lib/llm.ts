@@ -203,3 +203,152 @@ function fallbackAnalysis(raw: string): Omit<
 }
 
 export type { SkillSet };
+
+// ============================================================
+// Cover letter generation
+// ============================================================
+
+export type CoverLetterTone = "professional" | "enthusiastic" | "concise" | "formal";
+
+export async function generateCoverLetter(params: {
+  resumeText: string;
+  jobDescription?: string;
+  tone: CoverLetterTone;
+}): Promise<string> {
+  const { resumeText, jobDescription, tone } = params;
+  const zai = await ZAI.create();
+
+  const toneGuidance = {
+    professional: "polished, confident, measured — the safe default for most roles",
+    enthusiastic: "warm and energetic, showing genuine excitement for the role and company",
+    concise: "tight and direct — no more than 3 short paragraphs, every sentence earning its place",
+    formal: "traditional, conservative — suitable for law, finance, academia, government",
+  }[tone];
+
+  const systemPrompt = `You are Ledger, an expert cover-letter writer and senior recruiter. You write cover letters that read like a thoughtful human, not a template. They are specific to the role, reference concrete achievements from the résumé, and avoid clichés ("I am writing to apply", "I believe I would be a great fit", "passionate about", "team player", etc.).
+
+Write a single cover letter in plain text (no markdown, no headers like "Dear Hiring Manager" as a label — just write it naturally). Sign off as "Sincerely, [Candidate Name]" using the name found in the résumé (or "Sincerely," if no name is detectable).
+
+Tone: ${toneGuidance}.
+Length: 250-350 words (about 3 paragraphs for professional/enthusiastic/formal; 2 tight paragraphs for concise).`;
+
+  const userContent = jobDescription
+    ? `Write a cover letter tailored to this job description, drawing specific evidence from the résumé.
+
+JOB DESCRIPTION:
+"""
+${jobDescription.slice(0, 4000)}
+"""
+
+RÉSUMÉ:
+"""
+${resumeText.slice(0, 8000)}
+"""
+
+Return ONLY the cover letter text.`
+    : `Write a cover letter for a plausible target role inferred from the résumé, drawing specific evidence from it.
+
+RÉSUMÉ:
+"""
+${resumeText.slice(0, 8000)}
+"""
+
+Return ONLY the cover letter text.`;
+
+  const completion = await zai.chat.completions.create({
+    messages: [
+      { role: "assistant", content: systemPrompt },
+      { role: "user", content: userContent },
+    ],
+    thinking: { type: "disabled" },
+  });
+
+  const content = completion.choices[0]?.message?.content ?? "";
+  return content.trim();
+}
+
+// ============================================================
+// Interview prep question generation
+// ============================================================
+
+export interface InterviewQuestion {
+  question: string;
+  category: "behavioral" | "technical" | "experience" | "motivation" | "situational";
+  why: string; // why the recruiter asks this, given the resume
+  suggestedApproach: string; // how the candidate should answer, grounded in their resume
+}
+
+export async function generateInterviewPrep(params: {
+  resumeText: string;
+  jobDescription?: string;
+  analysisSummary?: string;
+}): Promise<InterviewQuestion[]> {
+  const { resumeText, jobDescription, analysisSummary } = params;
+  const zai = await ZAI.create();
+
+  const systemPrompt = `You are Ledger, a senior interviewer who has run thousands of technical and behavioral interviews. Given a résumé (and optionally a target job description), you predict the exact questions a sharp interviewer would ask this specific candidate — grounded in gaps, claims, and experience in their résumé, not generic questions.
+
+You ALWAYS respond with a single valid JSON array (no markdown fences, no preamble). The array contains 8-10 objects, each:
+{
+  "question": string (the exact question the interviewer would ask, in their voice),
+  "category": "behavioral" | "technical" | "experience" | "motivation" | "situational",
+  "why": string (1 sentence: why THIS candidate will be asked this, grounded in their résumé),
+  "suggestedApproach": string (1-2 sentences: how to answer well, using their actual experience)
+}
+
+Mix categories. Make questions specific to the résumé — never generic. If a résumé claims a metric (e.g. "reduced bundle size by 40%"), probe it. If a gap exists, probe it. If a transition is visible, probe it.`;
+
+  const userContent = `RÉSUMÉ:
+"""
+${resumeText.slice(0, 8000)}
+"""
+${jobDescription ? `\nTARGET JOB DESCRIPTION:\n"""\n${jobDescription.slice(0, 3000)}\n"""\n` : ""}
+${analysisSummary ? `\nANALYSIS VERDICT (for context):\n${analysisSummary}\n` : ""}
+
+Return ONLY the JSON array.`;
+
+  const completion = await zai.chat.completions.create({
+    messages: [
+      { role: "assistant", content: systemPrompt },
+      { role: "user", content: userContent },
+    ],
+    thinking: { type: "disabled" },
+  });
+
+  const raw = completion.choices[0]?.message?.content ?? "";
+  return safeParseQuestions(raw);
+}
+
+function safeParseQuestions(raw: string): InterviewQuestion[] {
+  let cleaned = raw.trim();
+  if (cleaned.startsWith("```")) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
+  }
+  let arr: unknown = null;
+  try {
+    arr = JSON.parse(cleaned);
+  } catch {
+    const match = cleaned.match(/\[[\s\S]*\]/);
+    if (match) {
+      try {
+        arr = JSON.parse(match[0]);
+      } catch {
+        arr = null;
+      }
+    }
+  }
+  if (!Array.isArray(arr)) return [];
+  const validCats = ["behavioral", "technical", "experience", "motivation", "situational"] as const;
+  return arr
+    .filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null)
+    .map((x) => ({
+      question: String(x.question || "").trim(),
+      category: (validCats as readonly string[]).includes(String(x.category))
+        ? (x.category as InterviewQuestion["category"])
+        : "experience",
+      why: String(x.why || "").trim(),
+      suggestedApproach: String(x.suggestedApproach || "").trim(),
+    }))
+    .filter((q) => q.question.length > 0)
+    .slice(0, 10);
+}

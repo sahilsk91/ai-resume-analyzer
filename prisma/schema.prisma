@@ -51,12 +51,38 @@ model AnalysisReport {
   analysisJson      String
   createdAt         DateTime @default(now())
 
-  resume   Resume    @relation(fields: [resumeId], references: [id], onDelete: Cascade)
-  skills   Skill[]
-  feedback Feedback[]
+  resume       Resume           @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  skills       Skill[]
+  feedback     Feedback[]
+  coverLetters CoverLetter[]
+  interviewPrep InterviewPrep[]
 
   @@index([resumeId])
   @@index([createdAt])
+}
+
+model CoverLetter {
+  id        String   @id @default(cuid())
+  reportId  String
+  content   String
+  tone      String   @default("professional") // professional | enthusiastic | concise | formal
+  wordCount Int      @default(0)
+  createdAt DateTime @default(now())
+
+  report AnalysisReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+}
+
+model InterviewPrep {
+  id        String   @id @default(cuid())
+  reportId  String
+  questionsJson String
+  createdAt DateTime @default(now())
+
+  report AnalysisReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
 }
 
 model Skill {

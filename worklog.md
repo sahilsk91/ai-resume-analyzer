@@ -58,3 +58,42 @@ Work Log:
 Stage Summary:
 - Production-ready. Golden path works end-to-end. Design is editorial-grade (not AI slop).
 - Next: create recurring 15-min webDevReview cron job, then hand off.
+
+---
+Task ID: webDevReview-2
+Agent: main
+Task: webDevReview round 2 — QA + new features (cover letter, interview prep, trend, PDF export) + styling polish
+
+Work Log:
+- QA pass (agent-browser): page loads clean, no console/hydration errors, dark mode works, history re-load works, golden path intact. Dev server healthy (all routes 200).
+- VLM critique of existing report: recommended (1) richer verdict treatment, (2) premium data viz on score bars, (3) better section spacing/breathing room.
+
+NEW FEATURES BUILT (5):
+1. Cover Letter Generator — new "Cover Letter" tab in report view. LLM (z-ai-web-dev-sdk) drafts a tailored cover letter from the résumé + optional job description. 4 tones (professional/enthusiastic/concise/formal) via Select. Persists to new `CoverLetter` Prisma model. Copy/delete, expand/collapse, history of drafts per report. Verified: drafted a 243-word professional letter citing specific résumé evidence ("Acme Corp", "40% bundle reduction", "Lighthouse 62→94", "12 product teams"), signed "Sincerely, Jane Doe".
+2. Interview Prep Generator — new "Interview Prep" tab. LLM generates 8-10 resume-specific questions with category (behavioral/technical/experience/motivation/situational), "why you'll be asked", and "how to answer". Persists to new `InterviewPrep` model. Expand questions to see why+approach. Verified: generated 9 questions, all grounded in the résumé (probing the 40% bundle claim, Lighthouse migration, design system conflicts across 12 teams, mentoring approach, TypeScript adoption resistance).
+3. ATS Trend Sparkline — new card above history list when ≥2 reports exist. SVG sparkline with gradient area fill, color-coded by trend direction (up=emerald/down=red). Stats: Δ (delta first→last), avg, best. Verified: appears with 2 reports.
+4. PDF Export — server-side PDF generation via `pdfkit` (new dep). GET /api/reports/[id]/export → A4 PDF with score row, verdict, strengths/weaknesses, skills audit, editorial notes, page numbers, footer. "PDF" button in report header (alongside JSON export). Verified: 2-page PDF (4947 bytes), VLM judged it "highly readable, exceptionally well-structured, very professional and editorial".
+5. Capabilities section — new marketing section on the landing page ("Beyond the score") with 6 capability cards (ATS Scoring, Cover Letter, Interview Prep, Trend Tracking, Export, Editorial Notes). Hover lift states. Section renumbered to "03 — Analyzer".
+
+STYLING POLISH:
+- Report refactored into tabbed layout (Analysis / Cover Letter / Interview Prep) with animated underline (layoutId).
+- Score hero block upgraded: rounded-xl card with gradient bg + blurred emerald glow, verdict now wrapped in serif quotes with emerald accents.
+- Score bars upgraded: gradient fills (per-score-tier color), animated shimmer on hover, hover verdict text ("Content is a clear strength — lead with it." etc.), larger numeric display.
+- Cards use rounded-xl, hover shadow on feedback notes, better section spacing (space-y-7).
+- New API routes: /api/reports/[id]/cover-letter (GET/POST/DELETE), /api/reports/[id]/interview-prep (GET/POST/DELETE), /api/reports/[id]/export (GET).
+
+BUGS FIXED:
+- Hydration error: `<button>` nested in `<button>` in cover-letter-panel + interview-prep-panel set headers → converted outer `<button>` to `<div role="button" tabIndex={0}>` with onKeyDown handler. Lint clean, no hydration errors.
+- Turbopack stale module cache after adding llm.ts exports → killed dev server, cleared .next, restarted.
+
+VERIFICATION:
+- agent-browser golden path: reload → click history → Cover Letter tab → Draft → 243-word letter renders; Interview Prep tab → Generate → 9 questions render with categories + expandable why/approach; PDF button → downloads valid 2-page PDF; second analysis run → ATS Trend sparkline appears with Δ/avg/best.
+- VLM: report view "truly premium editorial territory... high-end digital magazine"; PDF export "highly readable, exceptionally well-structured"; mobile 390px "highly responsive and clean".
+- Lint: 0 errors, 0 warnings. All routes 200. No console/hydration errors.
+
+Stage Summary:
+- App significantly expanded: from 1 feature (analysis) to 5 (analysis + cover letter + interview prep + trend + PDF export).
+- Styling elevated from "good" to "truly premium editorial" per VLM.
+- All new features verified end-to-end via agent-browser.
+- DB now has 7 models (added CoverLetter, InterviewPrep).
+- Next possible features for a future round: batch/multi-file analysis, résumé comparison/diff, saved job descriptions library, shareable report links, résumé rewriting suggestions, ATS keyword highlighting overlay on the résumé text.

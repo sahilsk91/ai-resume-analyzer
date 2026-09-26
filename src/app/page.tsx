@@ -1,4 +1,13 @@
-import { ArrowDown, FileSearch, Gauge, Sparkles } from "lucide-react";
+import {
+  ArrowDown,
+  FileSearch,
+  Gauge,
+  Sparkles,
+  PenLine,
+  MessageCircleQuestion,
+  FileDown,
+  TrendingUp,
+} from "lucide-react";
 import { SiteHeader } from "@/components/analyzer/site-header";
 import { SiteFooter } from "@/components/analyzer/site-footer";
 import { Analyzer } from "@/components/analyzer/analyzer";
@@ -10,11 +19,12 @@ export default function Home() {
       <main className="flex-1">
         <Hero />
         <HowItWorks />
+        <Capabilities />
         <section id="analyzer" className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
           <div className="mb-8 flex items-end justify-between border-b border-border/60 pb-4">
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-                02 — Analyzer
+                03 — Analyzer
               </p>
               <h2 className="mt-1 font-serif text-2xl italic text-foreground sm:text-3xl">
                 The workbench
@@ -143,6 +153,88 @@ function HowItWorks() {
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-foreground/70 text-pretty">
                 {s.body}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Capabilities() {
+  const caps = [
+    {
+      icon: Gauge,
+      kicker: "ATS Scoring",
+      title: "Honest compatibility scoring",
+      body: "Five-dimension verdict — ATS, content, format, keywords, impact — with animated breakdowns and hover verdicts.",
+    },
+    {
+      icon: PenLine,
+      kicker: "Cover Letter",
+      title: "Drafted from your résumé",
+      body: "Generate tailored cover letters in four tones. Each draft draws specific evidence from your experience and the target role.",
+    },
+    {
+      icon: MessageCircleQuestion,
+      kicker: "Interview Prep",
+      title: "Questions a sharp interviewer asks",
+      body: "Get 8–10 résumé-specific questions with why they're asked and how to answer — grounded in your gaps and claims.",
+    },
+    {
+      icon: TrendingUp,
+      kicker: "Trend Tracking",
+      title: "Watch your ATS score climb",
+      body: "Every analysis is saved. A sparkline tracks your score over time so iteration is visible, not invisible.",
+    },
+    {
+      icon: FileDown,
+      kicker: "Export",
+      title: "PDF & JSON reports",
+      body: "Share a polished PDF with a hiring manager, or pull the raw JSON into your own tooling for deeper analysis.",
+    },
+    {
+      icon: Sparkles,
+      kicker: "Editorial Notes",
+      title: "Notes you can act on",
+      body: "Specific, actionable feedback per category — not 'add more keywords' but exactly which keywords and where.",
+    },
+  ];
+
+  return (
+    <section id="capabilities" className="border-b border-border/60">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
+        <div className="mb-10 flex items-end justify-between border-b border-border/60 pb-4">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+              Capabilities
+            </p>
+            <h2 className="mt-1 font-serif text-2xl italic text-foreground sm:text-3xl">
+              Beyond the score
+            </h2>
+          </div>
+          <p className="hidden font-mono text-[10px] uppercase tracking-wider text-muted-foreground sm:block">
+            One résumé in · six tools out
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-2 lg:grid-cols-3">
+          {caps.map((c) => (
+            <div key={c.kicker} className="group relative bg-card p-6 transition-colors hover:bg-accent/20 sm:p-7">
+              <div className="flex items-center justify-between">
+                <span className="flex h-9 w-9 items-center justify-center rounded-md border border-border/70 bg-muted/30 transition-colors group-hover:border-primary/40 group-hover:bg-primary/5">
+                  <c.icon className="h-4 w-4 text-primary" />
+                </span>
+                <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-muted-foreground">
+                  {c.kicker}
+                </span>
+              </div>
+              <h3 className="mt-5 font-serif text-lg leading-snug text-foreground">
+                {c.title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-foreground/70 text-pretty">
+                {c.body}
               </p>
             </div>
           ))}
