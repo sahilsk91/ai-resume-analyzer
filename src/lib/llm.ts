@@ -1,0 +1,205 @@
+import ZAI from "z-ai-web-dev-sdk";
+import type { AnalysisResult, FeedbackItem, SkillSet } from "./types";
+
+const SYSTEM_PROMPT = `You are Ledger, an expert ATS (Applicant Tracking System) strategist and senior technical recruiter with 15+ years reviewing resumes for Fortune 500 companies. You analyze resumes with the rigor of an editor and the precision of an engineer.
+
+Your job: produce a sharp, honest, editorial-quality resume analysis. You are NOT sycophantic. If something is weak, say so plainly. If something is strong, acknowledge it briefly. Avoid filler, avoid clichés, avoid corporate fluff.
+
+You ALWAYS respond with a single valid JSON object and nothing else — no markdown fences, no preamble, no commentary. The JSON must conform exactly to this schema:
+
+{
+  "atsScore": number (0-100, integer),
+  "overallScore": number (0-100, integer),
+  "scores": {
+    "content": number (0-100),
+    "format": number (0-100),
+    "keyword": number (0-100),
+    "impact": number (0-100)
+  },
+  "summary": string (2-3 sentences, editorial tone, the honest verdict),
+  "strengths": string[] (3-6 specific, concrete strengths),
+  "weaknesses": string[] (3-6 specific, concrete weaknesses),
+  "skills": {
+    "present": string[] (skills clearly demonstrated in the resume),
+    "missing": string[] (skills expected for the target role but absent),
+    "recommended": string[] (skills worth adding to be more competitive)
+  },
+  "feedback": [
+    {
+      "category": "formatting" | "content" | "keyword" | "impact" | "structure",
+      "title": string (short, 3-7 words),
+      "message": string (1-2 sentences, actionable),
+      "severity": "info" | "warning" | "critical" | "success"
+    }
+  ]
+}
+
+Scoring guidance:
+- atsScore: how well the resume will be parsed and ranked by automated ATS software (consider: clean section headers, standard titles, keyword density, no complex tables/columns, contact info present, no images).
+- content: depth and relevance of experience described.
+- format: readability, structure, consistency, length appropriateness.
+- keyword: alignment with the target role's expected vocabulary.
+- impact: use of quantified achievements, action verbs, measurable outcomes.
+- overallScore: weighted holistic verdict (lean conservative).
+
+If a job description is provided, calibrate "missing" and "recommended" skills and the keyword score against it. If none is provided, infer a plausible target role from the resume and calibrate accordingly.
+
+Be specific. "Add more keywords" is bad feedback. "Replace 'responsible for' with action verbs like 'Spearheaded' and add 2 quantified metrics per role" is good feedback. Every feedback message must be independently actionable.`;
+
+export async function analyzeResume(params: {
+  resumeText: string;
+  fileName: string;
+  wordCount: number;
+  jobDescription?: string;
+}): Promise<AnalysisResult> {
+  const { resumeText, fileName, wordCount, jobDescription } = params;
+
+  const zai = await ZAI.create();
+
+  const userContent = jobDescription
+    ? `Analyze this resume against the provided job description.
+
+RESUME FILENAME: ${fileName}
+RESUME WORD COUNT: ${wordCount}
+
+TARGET JOB DESCRIPTION:
+"""
+${jobDescription.slice(0, 4000)}
+"""
+
+RESUME TEXT:
+"""
+${resumeText.slice(0, 12000)}
+"""
+
+Return ONLY the JSON object.`
+    : `Analyze this resume. Infer the most plausible target role and calibrate accordingly.
+
+RESUME FILENAME: ${fileName}
+RESUME WORD COUNT: ${wordCount}
+
+RESUME TEXT:
+"""
+${resumeText.slice(0, 12000)}
+"""
+
+Return ONLY the JSON object.`;
+
+  const completion = await zai.chat.completions.create({
+    messages: [
+      { role: "assistant", content: SYSTEM_PROMPT },
+      { role: "user", content: userContent },
+    ],
+    thinking: { type: "disabled" },
+  });
+
+  const raw = completion.choices[0]?.message?.content ?? "";
+  const parsed = safeParseAnalysis(raw);
+
+  return {
+    ...parsed,
+    wordCount,
+    fileName,
+    jobDescription: jobDescription || undefined,
+  };
+}
+
+function safeParseAnalysis(raw: string): Omit<
+  AnalysisResult,
+  "wordCount" | "fileName" | "jobDescription"
+> {
+  // Strip markdown fences if present
+  let cleaned = raw.trim();
+  if (cleaned.startsWith("```")) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
+  }
+
+  // Try direct parse first
+  let obj: Record<string, unknown> | null = null;
+  try {
+    obj = JSON.parse(cleaned);
+  } catch {
+    // Fallback: extract first {...} block
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (match) {
+      try {
+        obj = JSON.parse(match[0]);
+      } catch {
+        obj = null;
+      }
+    }
+  }
+
+  if (!obj) {
+    return fallbackAnalysis(raw);
+  }
+
+  const scores = (obj.scores as Record<string, number>) || {};
+  const skills = (obj.skills as Record<string, string[]>) || {};
+  const feedback = Array.isArray(obj.feedback) ? obj.feedback : [];
+
+  return {
+    atsScore: clamp(obj.atsScore as number),
+    overallScore: clamp(obj.overallScore as number),
+    scores: {
+      content: clamp(scores.content),
+      format: clamp(scores.format),
+      keyword: clamp(scores.keyword),
+      impact: clamp(scores.impact),
+    },
+    summary: String(obj.summary || "Analysis unavailable."),
+    strengths: toStringArray(obj.strengths),
+    weaknesses: toStringArray(obj.weaknesses),
+    skills: {
+      present: toStringArray(skills.present),
+      missing: toStringArray(skills.missing),
+      recommended: toStringArray(skills.recommended),
+    },
+    feedback: (feedback as FeedbackItem[]).slice(0, 12).map((f) => ({
+      category: (f.category as FeedbackItem["category"]) || "content",
+      title: String(f.title || "Note").slice(0, 80),
+      message: String(f.message || ""),
+      severity: (f.severity as FeedbackItem["severity"]) || "info",
+    })),
+  };
+}
+
+function clamp(n: unknown, min = 0, max = 100): number {
+  const num = typeof n === "number" ? n : parseInt(String(n), 10);
+  if (Number.isNaN(num)) return 0;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
+function toStringArray(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((x) => typeof x === "string" && x.trim().length > 0)
+    .map((x) => (x as string).trim())
+    .slice(0, 20);
+}
+
+function fallbackAnalysis(raw: string): Omit<
+  AnalysisResult,
+  "wordCount" | "fileName" | "jobDescription"
+> {
+  return {
+    atsScore: 0,
+    overallScore: 0,
+    scores: { content: 0, format: 0, keyword: 0, impact: 0 },
+    summary:
+      "The analysis could not be parsed into a structured report. Please try again with a clearer resume.",
+    strengths: [],
+    weaknesses: ["Analysis parsing failed — retry recommended."],
+    skills: { present: [], missing: [], recommended: [] },
+    feedback: [
+      {
+        category: "content",
+        title: "Analysis error",
+        message: `Raw response: ${raw.slice(0, 200)}`,
+        severity: "critical",
+      },
+    ],
+  };
+}
+
+export type { SkillSet };

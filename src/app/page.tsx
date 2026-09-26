@@ -1,0 +1,153 @@
+import { ArrowDown, FileSearch, Gauge, Sparkles } from "lucide-react";
+import { SiteHeader } from "@/components/analyzer/site-header";
+import { SiteFooter } from "@/components/analyzer/site-footer";
+import { Analyzer } from "@/components/analyzer/analyzer";
+
+export default function Home() {
+  return (
+    <div className="flex min-h-screen flex-col bg-grain">
+      <SiteHeader />
+      <main className="flex-1">
+        <Hero />
+        <HowItWorks />
+        <section id="analyzer" className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+          <div className="mb-8 flex items-end justify-between border-b border-border/60 pb-4">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+                02 — Analyzer
+              </p>
+              <h2 className="mt-1 font-serif text-2xl italic text-foreground sm:text-3xl">
+                The workbench
+              </h2>
+            </div>
+            <p className="hidden max-w-xs text-right text-xs text-muted-foreground sm:block">
+              Upload a résumé, optionally pin a job description, and receive an
+              editorial-grade report in seconds.
+            </p>
+          </div>
+          <Analyzer />
+        </section>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
+
+function Hero() {
+  return (
+    <section className="relative overflow-hidden border-b border-border/60">
+      <div className="mx-auto max-w-6xl px-4 pb-14 pt-16 sm:px-6 sm:pb-20 sm:pt-24">
+        <div className="flex items-center gap-3">
+          <span className="h-px w-8 bg-border" />
+          <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">
+            01 — Resume Intelligence
+          </span>
+        </div>
+
+        <h1 className="mt-6 max-w-4xl font-serif text-[2.6rem] leading-[1.04] tracking-tight text-foreground text-balance sm:text-6xl lg:text-7xl">
+          Read your résumé
+          <br />
+          <span className="italic text-primary">the way a recruiter will.</span>
+        </h1>
+
+        <p className="mt-6 max-w-xl text-base leading-relaxed text-foreground/70 text-pretty sm:text-lg">
+          Upload a résumé and receive an honest, editorial-grade analysis in
+          seconds — ATS compatibility score, missing skills, formatting
+          checks, and personalized suggestions that actually move the needle.
+        </p>
+
+        <div className="mt-9 flex flex-wrap items-center gap-4">
+          <a
+            href="#analyzer"
+            className="group inline-flex items-center gap-2 rounded-md bg-primary px-5 py-3 text-sm font-medium text-primary-foreground transition-all hover:opacity-90"
+          >
+            Analyze my résumé
+            <ArrowDown className="h-3.5 w-3.5 transition-transform group-hover:translate-y-0.5" />
+          </a>
+          <a
+            href="#how"
+            className="inline-flex items-center gap-2 rounded-md border border-border/70 px-5 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/40"
+          >
+            How it works
+          </a>
+        </div>
+
+        <div className="mt-12 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-4">
+          {[
+            { k: "ATS", v: "Compatibility score" },
+            { k: "Skills", v: "Present · missing · gaps" },
+            { k: "Format", v: "Structure & readability" },
+            { k: "Notes", v: "Actionable editorial feedback" },
+          ].map((s) => (
+            <div key={s.k} className="bg-card px-4 py-5">
+              <p className="font-serif text-2xl italic text-foreground">{s.k}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{s.v}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HowItWorks() {
+  const steps = [
+    {
+      n: "I",
+      icon: FileSearch,
+      title: "Submit",
+      body: "Upload a PDF or paste your résumé text. Optionally pin a target job description to calibrate the analysis.",
+    },
+    {
+      n: "II",
+      icon: Gauge,
+      title: "Score",
+      body: "The model scores ATS compatibility, content depth, formatting, keyword alignment, and impact — across five honest dimensions.",
+    },
+    {
+      n: "III",
+      icon: Sparkles,
+      title: "Refine",
+      body: "Receive an editorial verdict, a skills audit, and specific, actionable notes. Export the report and iterate.",
+    },
+  ];
+
+  return (
+    <section id="how" className="border-b border-border/60">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
+        <div className="mb-10 flex items-end justify-between border-b border-border/60 pb-4">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+              The method
+            </p>
+            <h2 className="mt-1 font-serif text-2xl italic text-foreground sm:text-3xl">
+              Three movements
+            </h2>
+          </div>
+          <p className="hidden font-mono text-[10px] uppercase tracking-wider text-muted-foreground sm:block">
+            No fluff. Just signal.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 md:grid-cols-3">
+          {steps.map((s) => (
+            <div key={s.n} className="bg-card p-6 sm:p-7">
+              <div className="flex items-center justify-between">
+                <span className="font-serif text-3xl italic text-primary">
+                  {s.n}
+                </span>
+                <s.icon className="h-4 w-4 text-muted-foreground" />
+              </div>
+              <h3 className="mt-5 font-serif text-lg text-foreground">
+                {s.title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-foreground/70 text-pretty">
+                {s.body}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

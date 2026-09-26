@@ -1,0 +1,88 @@
+// AI Resume Analyzer — Prisma schema
+// Database: SQLite
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String?  @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  resumes Resume[]
+}
+
+model Resume {
+  id        String   @id @default(cuid())
+  userId    String?
+  fileName  String
+  fileType  String   @default("application/pdf")
+  fileSize  Int      @default(0)
+  text      String
+  wordCount Int      @default(0)
+  createdAt DateTime @default(now())
+
+  user    User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  reports AnalysisReport[]
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model AnalysisReport {
+  id                String   @id @default(cuid())
+  resumeId          String
+  jobDescription    String?
+  atsScore          Int      @default(0)
+  contentScore      Int      @default(0)
+  formatScore       Int      @default(0)
+  keywordScore      Int      @default(0)
+  impactScore       Int      @default(0)
+  overallScore      Int      @default(0)
+  summary           String
+  analysisJson      String
+  createdAt         DateTime @default(now())
+
+  resume   Resume    @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  skills   Skill[]
+  feedback Feedback[]
+
+  @@index([resumeId])
+  @@index([createdAt])
+}
+
+model Skill {
+  id        String   @id @default(cuid())
+  reportId  String
+  name      String
+  category  String   @default("general")
+  type      String   @default("present") // present | missing | recommended
+  createdAt DateTime @default(now())
+
+  report AnalysisReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@index([type])
+}
+
+model Feedback {
+  id        String   @id @default(cuid())
+  reportId  String
+  category  String   @default("general") // formatting | content | keyword | impact | structure
+  title     String
+  message   String
+  severity  String   @default("info") // info | warning | critical | success
+  createdAt DateTime @default(now())
+
+  report AnalysisReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+}

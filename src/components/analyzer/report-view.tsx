@@ -1,0 +1,381 @@
+"use client";
+
+import { motion } from "framer-motion";
+import {
+  Check,
+  X,
+  AlertTriangle,
+  Info,
+  Lightbulb,
+  CircleCheck,
+  Sparkles,
+  FileText,
+  Clock,
+  Type,
+  Download,
+} from "lucide-react";
+import type { AnalysisResult } from "@/lib/types";
+import { ScoreGauge } from "./score-gauge";
+import { ScoreBar } from "./score-bar";
+import { Button } from "@/components/ui/button";
+
+interface ReportViewProps {
+  data: {
+    id: string;
+    createdAt: string;
+    analysis: AnalysisResult;
+  };
+  onClear: () => void;
+}
+
+const severityConfig = {
+  critical: {
+    icon: AlertTriangle,
+    color: "text-destructive",
+    bar: "bg-destructive",
+    bg: "bg-destructive/5",
+    border: "border-destructive/20",
+  },
+  warning: {
+    icon: AlertTriangle,
+    color: "text-[oklch(0.6_0.16_50)]",
+    bar: "bg-[oklch(0.65_0.16_50)]",
+    bg: "bg-[oklch(0.65_0.16_50_/_0.06)]",
+    border: "border-[oklch(0.65_0.16_50_/_0.25)]",
+  },
+  info: {
+    icon: Info,
+    color: "text-[oklch(0.5_0.1_230)]",
+    bar: "bg-[oklch(0.5_0.1_230)]",
+    bg: "bg-[oklch(0.5_0.1_230_/_0.06)]",
+    border: "border-[oklch(0.5_0.1_230_/_0.2)]",
+  },
+  success: {
+    icon: CircleCheck,
+    color: "text-primary",
+    bar: "bg-primary",
+    bg: "bg-primary/5",
+    border: "border-primary/20",
+  },
+} as const;
+
+const categoryLabel: Record<string, string> = {
+  formatting: "Formatting",
+  content: "Content",
+  keyword: "Keywords",
+  impact: "Impact",
+  structure: "Structure",
+};
+
+export function ReportView({ data, onClear }: ReportViewProps) {
+  const { analysis, createdAt } = data;
+  const date = new Date(createdAt);
+
+  const downloadReport = () => {
+    const payload = {
+      reportId: data.id,
+      generatedAt: createdAt,
+      fileName: analysis.fileName,
+      wordCount: analysis.wordCount,
+      scores: {
+        ats: analysis.atsScore,
+        overall: analysis.overallScore,
+        ...analysis.scores,
+      },
+      summary: analysis.summary,
+      strengths: analysis.strengths,
+      weaknesses: analysis.weaknesses,
+      skills: analysis.skills,
+      feedback: analysis.feedback,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ledger-report-${analysis.fileName.replace(/\.[^.]+$/, "")}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-6"
+    >
+      {/* Report header bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+          <div className="flex items-center gap-2">
+            <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="max-w-[200px] truncate text-sm font-medium text-foreground sm:max-w-xs">
+              {analysis.fileName}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+            <Type className="h-3 w-3" />
+            {analysis.wordCount.toLocaleString()} words
+          </div>
+          <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+            <Clock className="h-3 w-3" />
+            {date.toLocaleString(undefined, {
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={downloadReport}
+            className="h-8 gap-1.5 rounded-md font-mono text-[11px] uppercase tracking-wide"
+          >
+            <Download className="h-3 w-3" />
+            Export
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onClear}
+            className="h-8 font-mono text-[11px] uppercase tracking-wide"
+          >
+            New analysis
+          </Button>
+        </div>
+      </div>
+
+      {/* Score hero block */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[auto_1fr] lg:gap-10">
+        <div className="flex justify-center lg:justify-start">
+          <ScoreGauge
+            score={analysis.atsScore}
+            label="ATS Score"
+            sublabel={analysis.atsScore >= 75 ? "Recruiter-ready" : analysis.atsScore >= 50 ? "Approaching" : "Below bar"}
+          />
+        </div>
+        <div className="flex flex-col justify-center space-y-4">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+              The verdict
+            </p>
+            <p className="mt-2 font-serif text-xl leading-snug text-foreground text-pretty sm:text-2xl">
+              {analysis.summary}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-border/60 pt-4 sm:grid-cols-4">
+            <Stat label="Overall" value={analysis.overallScore} />
+            <Stat label="Content" value={analysis.scores.content} />
+            <Stat label="Format" value={analysis.scores.format} />
+            <Stat label="Impact" value={analysis.scores.impact} />
+          </div>
+        </div>
+      </div>
+
+      {/* Sub-scores */}
+      <div className="rounded-lg border border-border/60 bg-card p-5 sm:p-6">
+        <div className="mb-5 flex items-center justify-between">
+          <h3 className="font-serif text-base italic text-foreground">Score breakdown</h3>
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+            4 dimensions
+          </span>
+        </div>
+        <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
+          <ScoreBar label="Content" score={analysis.scores.content} description="Depth & relevance" delay={0.1} />
+          <ScoreBar label="Format" score={analysis.scores.format} description="Structure & readability" delay={0.2} />
+          <ScoreBar label="Keywords" score={analysis.scores.keyword} description="Role alignment" delay={0.3} />
+          <ScoreBar label="Impact" score={analysis.scores.impact} description="Quantified results" delay={0.4} />
+        </div>
+      </div>
+
+      {/* Strengths & Weaknesses */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Panel title="Strengths" count={analysis.strengths.length} accent="primary">
+          <ul className="space-y-2.5">
+            {analysis.strengths.length === 0 && (
+              <li className="text-sm italic text-muted-foreground">None flagged.</li>
+            )}
+            {analysis.strengths.map((s, i) => (
+              <li key={i} className="flex gap-2.5 text-sm leading-relaxed text-foreground/90">
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                <span>{s}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+        <Panel title="Weaknesses" count={analysis.weaknesses.length} accent="destructive">
+          <ul className="space-y-2.5">
+            {analysis.weaknesses.length === 0 && (
+              <li className="text-sm italic text-muted-foreground">None flagged.</li>
+            )}
+            {analysis.weaknesses.map((s, i) => (
+              <li key={i} className="flex gap-2.5 text-sm leading-relaxed text-foreground/90">
+                <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+                <span>{s}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
+
+      {/* Skills */}
+      <div className="rounded-lg border border-border/60 bg-card p-5 sm:p-6">
+        <div className="mb-5 flex items-center justify-between">
+          <h3 className="font-serif text-base italic text-foreground">Skills audit</h3>
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+            {analysis.skills.present.length} present · {analysis.skills.missing.length} missing
+          </span>
+        </div>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          <SkillGroup title="Present" items={analysis.skills.present} tone="primary" icon={Check} />
+          <SkillGroup title="Missing" items={analysis.skills.missing} tone="destructive" icon={X} />
+          <SkillGroup title="Recommended" items={analysis.skills.recommended} tone="amber" icon={Lightbulb} />
+        </div>
+      </div>
+
+      {/* Feedback */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="font-serif text-base italic text-foreground">
+            Editorial notes
+          </h3>
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+            {analysis.feedback.length} {analysis.feedback.length === 1 ? "note" : "notes"}
+          </span>
+        </div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {analysis.feedback.map((f, i) => {
+            const cfg = severityConfig[f.severity] ?? severityConfig.info;
+            const Icon = cfg.icon;
+            return (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.05 * i, duration: 0.35 }}
+                className={`relative overflow-hidden rounded-md border ${cfg.border} ${cfg.bg} p-4`}
+              >
+                <span className={`absolute left-0 top-0 h-full w-0.5 ${cfg.bar}`} />
+                <div className="flex items-start gap-2.5 pl-1.5">
+                  <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${cfg.color}`} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-sm font-medium text-foreground">{f.title}</h4>
+                      <span className="shrink-0 font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
+                        {categoryLabel[f.category] ?? f.category}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm leading-relaxed text-foreground/75">
+                      {f.message}
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+          {analysis.feedback.length === 0 && (
+            <div className="col-span-full flex items-center gap-2 rounded-md border border-border/60 bg-muted/30 p-6 text-sm italic text-muted-foreground">
+              <Sparkles className="h-4 w-4" />
+              No specific notes — the resume passed editorial review.
+            </div>
+          )}
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div>
+      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">
+        {label}
+      </p>
+      <p className="mt-0.5 font-mono text-lg font-medium tabular-nums text-foreground">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function Panel({
+  title,
+  count,
+  accent,
+  children,
+}: {
+  title: string;
+  count: number;
+  accent: "primary" | "destructive";
+  children: React.ReactNode;
+}) {
+  const dot = accent === "primary" ? "bg-primary" : "bg-destructive";
+  return (
+    <div className="rounded-lg border border-border/60 bg-card p-5">
+      <div className="mb-4 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+          <h3 className="font-serif text-base italic text-foreground">{title}</h3>
+        </div>
+        <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+          {String(count).padStart(2, "0")}
+        </span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function SkillGroup({
+  title,
+  items,
+  tone,
+  icon: Icon,
+}: {
+  title: string;
+  items: string[];
+  tone: "primary" | "destructive" | "amber";
+  icon: React.ComponentType<{ className?: string }>;
+}) {
+  const toneClasses = {
+    primary: "border-primary/25 bg-primary/5 text-primary",
+    destructive: "border-destructive/25 bg-destructive/5 text-destructive",
+    amber: "border-[oklch(0.65_0.16_50_/_0.3)] bg-[oklch(0.65_0.16_50_/_0.06)] text-[oklch(0.5_0.16_50)]",
+  }[tone];
+  const iconColor = {
+    primary: "text-primary",
+    destructive: "text-destructive",
+    amber: "text-[oklch(0.5_0.16_50)]",
+  }[tone];
+
+  return (
+    <div>
+      <div className="mb-2.5 flex items-center gap-1.5">
+        <Icon className={`h-3 w-3 ${iconColor}`} />
+        <h4 className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+          {title}
+        </h4>
+        <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+          ({items.length})
+        </span>
+      </div>
+      {items.length === 0 ? (
+        <p className="text-xs italic text-muted-foreground">—</p>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {items.map((s, i) => (
+            <span
+              key={i}
+              className={`rounded-full border px-2.5 py-1 text-xs font-medium ${toneClasses}`}
+            >
+              {s}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
