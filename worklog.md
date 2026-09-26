@@ -138,3 +138,49 @@ Stage Summary:
 - DB now has 9 models (added RewriteSuggestion, JobDescription).
 - Report view is a 5-tab workbench.
 - Next possible features for a future round: batch/multi-file analysis, résumé comparison/diff, shareable report links, résumé before/after preview, ATS keyword density meter, role-match score vs saved JD, multi-user accounts.
+
+---
+Task ID: webDevReview-4
+Agent: main
+Task: webDevReview round 4 — QA + 3 new features (shareable links, comparison/diff, batch analysis) + styling polish
+
+Work Log:
+- QA pass (agent-browser): page loads clean, no errors, lint clean, all routes 200. App stable from round 3 (8 features).
+
+NEW FEATURES BUILT (3):
+1. Shareable Report Links — "Share" button in the report header opens a dialog to create/revoke a public read-only link. New `ShareToken` Prisma model (token, reportId unique, expiresAt optional, views counter, lastViewedAt). Share view at `/?share=TOKEN` renders a full read-only report (score gauge, verdict, breakdown, strengths/weaknesses, skills audit) with a "SHARED REPORT · N views · BACK TO ANALYZER" banner. View counter increments on each load. Verified: created link `?share=wccglwTl2daD`, share view rendered with ATS 95, verdict, scores; views=1→2 on reload. VLM: "clearly designated as shared, read-only, highly polished and professional".
+2. Résumé Comparison/Diff — new "Compare" mode in the analyzer (mode toggle: Single / Batch / Compare). Pick any 2 reports via Select dropdowns. Renders: delta table (Dimension | A | Δ | B) with up/down arrows + color (green up / red down / muted equal) across 6 scores; side-by-side strengths/weaknesses cards (A vs B); skills overlap section (Only in A / Shared / Only in B). Pre-selects the 2 most recent reports. Verified: compared report A (95) vs report B (65), deltas showed ATS -30, Overall -24, Content -35, Format -15, Keywords -20, Impact -35. VLM: "delta table highly effective with clear red down / green up arrows, well-structured layout, natural reading flow".
+3. Batch Multi-File Analysis — new "Batch" mode. Drag/drop or browse 2-5 PDFs/TXTs. Per-file status (pending/analyzing/done/error) with live result cards (ATS score + summary once done). Progress bar with 5 steps. On completion, all results added to history and first one auto-loaded. New `/api/analyze-batch` route (maxDuration 300s, processes files sequentially, persists each as Resume+Report+Skills+Feedback). Verified via direct API call: 2 files (cv1.txt=95, cv2.txt=65) both analyzed and ranked correctly.
+
+NEW API ROUTES (3):
+- GET/POST/DELETE /api/reports/[id]/share (create/get/revoke share token)
+- GET /api/share/[token] (public read-only report fetch + view counter increment)
+- POST /api/analyze-batch (multi-file analysis, up to 5 files)
+
+STYLING POLISH:
+- Mode toggle: pill-style segmented control (Single / Batch / Compare) with badges ("2–5", "need 2" when compare disabled). Active tab has card bg + shadow.
+- Share dialog: link box with monospace URL + copy button, 3-stat grid (Views/Created/Last view), Open + Revoke buttons, empty state with create CTA.
+- Share view: dedicated full-page read-only layout (own header/footer via AppShell), SHARED REPORT banner with view count, score hero with gradient + glow, CTA "Run your own analysis" at bottom.
+- Comparison: delta table with grid layout, trend arrows (ArrowUp/ArrowDown/Minus) color-coded, side-by-side cards with letter badges (A/B), skills overlap with 3 columns.
+- Batch: per-file cards with status icons (CheckCircle2/XCircle/Loader2/FileText), colored borders by status, progress bar with 5 segments.
+- Capabilities section expanded from 9 to 12 cards (added Batch, Compare, Share). Tagline "One résumé in · twelve tools out".
+
+ARCHITECTURE:
+- New `AppShell` client component: reads `useSearchParams`, renders ShareGate (full share view) when `?share=TOKEN` present, else renders children (landing page). Wrapped in Suspense in page.tsx.
+- Mode state in Analyzer orchestrator: "single" | "batch" | "compare" with animated transitions.
+
+BUGS FIXED:
+- Prisma client stale after adding ShareToken model (db.shareToken undefined) → killed dev server, cleared .next, restarted (the Turbopack stale-cache pattern from round 3).
+- Stale Fast Refresh error after page.tsx refactor → cleared on fresh reload.
+
+VERIFICATION:
+- agent-browser golden path for all 3 new features: Share button → create link → share view renders read-only with view counter; Compare mode → delta table + side-by-side cards + skills overlap render with correct deltas; Batch API → 2 files analyzed and ranked (95 vs 65).
+- VLM: comparison view "highly effective, clear visual indicators, well-structured"; share view "clearly read-only, highly polished and professional"; mobile comparison "fully responsive, no horizontal overflow".
+- Lint: 0 errors, 0 warnings. All routes 200. No console/hydration errors.
+
+Stage Summary:
+- App now has 11 features: analysis, cover letter, interview prep, ATS trend, PDF/JSON export, rewrites, keyword map, JD library, shareable links, comparison/diff, batch analysis.
+- DB now has 10 models (added ShareToken).
+- Report view is a 5-tab workbench + 3 analyzer modes (single/batch/compare).
+- Landing page Capabilities section has 12 cards. Tagline "One résumé in · twelve tools out".
+- Next possible features for a future round: résumé before/after preview with applied rewrites, ATS keyword density meter, role-match score vs saved JD, multi-user accounts, recruiter-mode (anonymized blind review), résumé version branching, scheduled re-analysis, export to LinkedIn profile.

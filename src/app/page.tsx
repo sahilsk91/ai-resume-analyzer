@@ -10,19 +10,26 @@ import {
   Wand2,
   Type,
   Bookmark,
+  Layers,
+  GitCompare,
+  Share2,
 } from "lucide-react";
+import { Suspense } from "react";
 import { SiteHeader } from "@/components/analyzer/site-header";
 import { SiteFooter } from "@/components/analyzer/site-footer";
 import { Analyzer } from "@/components/analyzer/analyzer";
+import { AppShell } from "@/components/analyzer/app-shell";
 
 export default function Home() {
   return (
-    <div className="flex min-h-screen flex-col bg-grain">
-      <SiteHeader />
-      <main className="flex-1">
-        <Hero />
-        <HowItWorks />
-        <Capabilities />
+    <Suspense fallback={null}>
+      <AppShell>
+        <div className="flex min-h-screen flex-col bg-grain">
+          <SiteHeader />
+          <main className="flex-1">
+            <Hero />
+            <HowItWorks />
+            <Capabilities />
         <section id="analyzer" className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
           <div className="mb-8 flex items-end justify-between border-b border-border/60 pb-4">
             <div>
@@ -42,7 +49,9 @@ export default function Home() {
         </section>
       </main>
       <SiteFooter />
-    </div>
+        </div>
+      </AppShell>
+    </Suspense>
   );
 }
 
@@ -221,6 +230,24 @@ function Capabilities() {
       title: "Saved role descriptions",
       body: "Pin a target job description once, reuse it across analyses to keep keyword calibration consistent across iterations.",
     },
+    {
+      icon: Layers,
+      kicker: "Batch",
+      title: "Rank candidates at once",
+      body: "Upload 2–5 résumés in one pass. Each is analyzed independently, then ranked by ATS score so you can compare candidates side by side.",
+    },
+    {
+      icon: GitCompare,
+      kicker: "Compare",
+      title: "Side-by-side diff",
+      body: "Pick any two reports and see a delta table — which scores climbed, which fell, and where the skills overlap or diverge.",
+    },
+    {
+      icon: Share2,
+      kicker: "Share",
+      title: "Public report links",
+      body: "Generate a read-only link to any report. Mentors, coaches, or hiring managers can view (but not edit). Revoke anytime.",
+    },
   ];
 
   return (
@@ -236,7 +263,7 @@ function Capabilities() {
             </h2>
           </div>
           <p className="hidden font-mono text-[10px] uppercase tracking-wider text-muted-foreground sm:block">
-            One résumé in · nine tools out
+            One résumé in · twelve tools out
           </p>
         </div>
 

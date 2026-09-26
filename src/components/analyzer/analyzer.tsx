@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { UploadCard } from "./upload-card";
 import { ReportView } from "./report-view";
 import { HistoryList, type HistoryItem } from "./history-list";
+import { BatchUploadCard } from "./batch-upload-card";
+import { ComparisonPanel } from "./comparison-panel";
 import type { AnalysisResult } from "@/lib/types";
 
 interface ActiveReport {
@@ -33,6 +35,7 @@ export function Analyzer() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [loadingReportId, setLoadingReportId] = useState<string | null>(null);
+  const [mode, setMode] = useState<"single" | "batch" | "compare">("single");
 
   // Load history on mount
   useEffect(() => {
@@ -156,25 +159,58 @@ export function Analyzer() {
     }
   }, [history, active?.id]);
 
+  const handleBatchComplete = useCallback(
+    (newItems: HistoryItem[], firstActiveId?: string) => {
+      setHistory((h) => [...newItems, ...h.filter((x) => !newItems.some((n) => n.id === x.id))]);
+      setMode("single");
+      if (firstActiveId) {
+        handleSelect(firstActiveId);
+      } else {
+        document.getElementById("analyzer")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    },
+    [handleSelect]
+  );
+
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px]">
-      <div className="min-w-0 space-y-8">
-        <UploadCard onAnalyze={handleAnalyze} loading={loading} error={error} />
+      <div className="min-w-0 space-y-6">
+        {/* Mode toggle */}
+        <ModeToggle mode={mode} onChange={setMode} historyCount={history.length} />
 
         <AnimatePresence mode="wait">
-          {loading ? (
-            <LoadingPanel step={loadingStep} key="loading" />
-          ) : active ? (
-            <motion.div key={active.id} className="rounded-lg border border-border/60 bg-background p-5 sm:p-7">
-              <ReportView
-                data={active}
-                onClear={() => {
-                  setActive(null);
-                  document.getElementById("analyzer")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
+          {mode === "batch" ? (
+            <motion.div key="batch" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
+              <BatchUploadCard
+                onComplete={handleBatchComplete}
+                onClose={() => setMode("single")}
               />
             </motion.div>
-          ) : null}
+          ) : mode === "compare" ? (
+            <motion.div key="compare" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
+              <ComparisonPanel history={history} onClose={() => setMode("single")} />
+            </motion.div>
+          ) : (
+            <motion.div key="single" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="space-y-8">
+              <UploadCard onAnalyze={handleAnalyze} loading={loading} error={error} />
+
+              <AnimatePresence mode="wait">
+                {loading ? (
+                  <LoadingPanel step={loadingStep} key="loading" />
+                ) : active ? (
+                  <motion.div key={active.id} className="rounded-lg border border-border/60 bg-background p-5 sm:p-7">
+                    <ReportView
+                      data={active}
+                      onClear={() => {
+                        setActive(null);
+                        document.getElementById("analyzer")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }}
+                    />
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </motion.div>
+          )}
         </AnimatePresence>
       </div>
 
@@ -238,5 +274,60 @@ function LoadingPanel({ step }: { step: number }) {
         </p>
       </div>
     </motion.div>
+  );
+}
+
+function ModeToggle({
+  mode,
+  onChange,
+  historyCount,
+}: {
+  mode: "single" | "batch" | "compare";
+  onChange: (m: "single" | "batch" | "compare") => void;
+  historyCount: number;
+}) {
+  const tabs: {
+    id: "single" | "batch" | "compare";
+    label: string;
+    disabled?: boolean;
+    badge?: string;
+  }[] = [
+    { id: "single", label: "Single" },
+    { id: "batch", label: "Batch", badge: "2–5" },
+    {
+      id: "compare",
+      label: "Compare",
+      disabled: historyCount < 2,
+      badge: historyCount < 2 ? "need 2" : undefined,
+    },
+  ];
+
+  return (
+    <div className="flex items-center gap-1 rounded-lg border border-border/60 bg-muted/20 p-1">
+      {tabs.map((t) => {
+        const active = mode === t.id;
+        return (
+          <button
+            key={t.id}
+            onClick={() => !t.disabled && onChange(t.id)}
+            disabled={t.disabled}
+            className={`relative flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
+              active
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <span className="font-mono text-[10px] uppercase tracking-wider">
+              {t.label}
+            </span>
+            {t.badge && (
+              <span className="font-mono text-[9px] tabular-nums text-muted-foreground">
+                {t.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
   );
 }

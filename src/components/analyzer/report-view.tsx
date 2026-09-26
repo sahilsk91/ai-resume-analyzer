@@ -26,6 +26,7 @@ import { CoverLetterPanel } from "./cover-letter-panel";
 import { InterviewPrepPanel } from "./interview-prep-panel";
 import { RewritePanel } from "./rewrite-panel";
 import { KeywordHighlighter } from "./keyword-highlighter";
+import { ShareButton } from "./share-button";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -174,6 +175,7 @@ export function ReportView({ data, onClear }: ReportViewProps) {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <ShareButton reportId={data.id} />
           <Button
             variant="outline"
             size="sm"

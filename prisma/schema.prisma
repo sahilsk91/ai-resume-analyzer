@@ -57,9 +57,24 @@ model AnalysisReport {
   coverLetters CoverLetter[]
   interviewPrep InterviewPrep[]
   rewrites     RewriteSuggestion[]
+  shareToken   ShareToken?
 
   @@index([resumeId])
   @@index([createdAt])
+}
+
+model ShareToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  reportId  String   @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime?
+  views     Int      @default(0)
+  lastViewedAt DateTime?
+
+  report AnalysisReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([token])
 }
 
 model RewriteSuggestion {
