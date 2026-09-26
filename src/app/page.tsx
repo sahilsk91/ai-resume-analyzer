@@ -13,6 +13,9 @@ import {
   Layers,
   GitCompare,
   Share2,
+  GitCompareArrows,
+  Target,
+  BarChart3,
 } from "lucide-react";
 import { Suspense } from "react";
 import { SiteHeader } from "@/components/analyzer/site-header";
@@ -248,6 +251,24 @@ function Capabilities() {
       title: "Public report links",
       body: "Generate a read-only link to any report. Mentors, coaches, or hiring managers can view (but not edit). Revoke anytime.",
     },
+    {
+      icon: GitCompareArrows,
+      kicker: "Before / After",
+      title: "Your résumé, rewritten",
+      body: "Apply all rewrite suggestions at once and preview the improved résumé side-by-side with the original. Copy the rewritten version with one click.",
+    },
+    {
+      icon: Target,
+      kicker: "Role Match",
+      title: "How well do you fit the role?",
+      body: "Score your résumé against a saved job description — overall fit plus skills, experience, seniority, and keyword fit, with role-specific highlights and concerns.",
+    },
+    {
+      icon: BarChart3,
+      kicker: "Density Meter",
+      title: "How often each keyword appears",
+      body: "See per-keyword frequency in your résumé — which skills you lean on, which are under-mentioned, and which are absent entirely.",
+    },
   ];
 
   return (
@@ -263,7 +284,7 @@ function Capabilities() {
             </h2>
           </div>
           <p className="hidden font-mono text-[10px] uppercase tracking-wider text-muted-foreground sm:block">
-            One résumé in · twelve tools out
+            One résumé in · fifteen tools out
           </p>
         </div>
 

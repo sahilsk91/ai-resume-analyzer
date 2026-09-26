@@ -184,3 +184,42 @@ Stage Summary:
 - Report view is a 5-tab workbench + 3 analyzer modes (single/batch/compare).
 - Landing page Capabilities section has 12 cards. Tagline "One résumé in · twelve tools out".
 - Next possible features for a future round: résumé before/after preview with applied rewrites, ATS keyword density meter, role-match score vs saved JD, multi-user accounts, recruiter-mode (anonymized blind review), résumé version branching, scheduled re-analysis, export to LinkedIn profile.
+
+---
+Task ID: webDevReview-5
+Agent: main
+Task: webDevReview round 5 — QA + 3 new features (before/after preview, role-match score, keyword density) + styling polish
+
+Work Log:
+- QA pass (agent-browser): page loads clean, no errors, lint clean, all routes 200. App stable from round 4 (11 features).
+
+NEW FEATURES BUILT (3):
+1. Résumé Before/After Preview — new "Before/After" tab in report view. GET /api/reports/[id]/before-after returns original + "after" text (all rewrite suggestions applied via string replacement). Split view (Before | arrow | After) with monospace text, word counts, and "X/7 applied" summary bar. Toggle between Split and After-only views. Copy-after button. Verified: 7/7 rewrites applied, Before=158 words → After=186 words, with rewritten lines visible ("Led migration" → "Architected and executed migration", "[X%]" placeholders preserved).
+2. Role-Match Score vs Saved JD — new "Role Match" tab. LLM (generateRoleMatch) scores résumé vs a saved JD on 5 dimensions: overallFit, skillsFit, experienceFit, seniorityFit, keywordFit. Renders 5 circular mini-gauges (110px overall + 4×88px sub), verdict in serif quotes, role-specific highlights/concerns, matched/missing skills chips. Pre-selects the most recent saved JD via Select dropdown. Verified: scored the Jane Doe résumé against "Senior Frontend Engineer · Vercel" JD → Overall 85, Skills 90, Experience 85, Seniority 90, Keywords 95. Verdict: "Jane is a strong senior frontend candidate with direct experience building design systems and leading React migrations..." Highlights: design system across 12 teams, bundle 40%/Lighthouse 62→94, mentored 4 engineers. Concerns: "No explicit mention of Next.js in experience section". VLM: "highly effective gauges, well-balanced highlight/concern layout, clear green color palette".
+3. ATS Keyword Density Meter — new "Density" tab. Pure client-side computation (no LLM) of per-keyword frequency in the résumé text. Aggregate stats: total mentions, avg density %, present count, missing count. Per-keyword list with animated horizontal bars (color-coded by status: present=emerald, missing=red, recommended=amber), count, density %. Sorted: present (by count desc), then missing, then recommended. Verified: 16 mentions, 0.78% avg density, 13 present, 5 missing, 21 keywords total. "React" 3× (1.90%), "TypeScript" 2× (1.27%), "JavaScript" 1× (0.63%).
+
+NEW API ROUTES (2):
+- GET /api/reports/[id]/before-after (returns original + after text with rewrites applied)
+- GET/POST /api/reports/[id]/role-match (POST runs LLM role-match scoring; accepts jobDescriptionId or jobDescription text, falls back to report's stored JD)
+
+STYLING POLISH:
+- Report view expanded from 5 to 8 tabs (added Before/After, Density, Role Match). Tab nav made horizontally scrollable with scroll-thin style, icon-only on mobile (labels `hidden sm:inline`), shrink-0 to prevent squashing. Tab gap reduced to 0.5 for tighter fit.
+- Before/After: split grid (Before | arrow | After) with bg-border/60 divider trick, primary-tinted After column, monospace text, scroll-thin max-h-520px, word counts in headers.
+- Role Match: 5 circular mini-gauges (gradient hero card), verdict in serif quotes with emerald accents, 2-col highlights (emerald) + concerns (destructive) panels, matched/missing skills chips, "scored against" footer.
+- Density: 4-cell aggregate stats grid, per-keyword list with status dot + label + animated bar + count + density %, color-coded by status, hint footer legend.
+- Capabilities section expanded from 12 to 15 cards (added Before/After, Role Match, Density Meter). Tagline "One résumé in · fifteen tools out".
+
+BUGS FIXED:
+- Turbopack stale module cache after adding generateRoleMatch to llm.ts ("generateRoleMatch is not a function") → killed dev server, cleared .next, restarted (the recurring stale-cache pattern).
+- Tab overflow on narrower viewports: ROLE MATCH tab (8th) was covered by sticky aside → fixed by making tab nav `overflow-x-auto scroll-thin` with `shrink-0` tabs and icon-only on mobile.
+
+VERIFICATION:
+- agent-browser golden path for all 3 new features: Before/After shows 7/7 applied with split + after-only views; Role Match scored 85% overall with 5 gauges + verdict + highlights/concerns; Density shows 16 mentions / 0.78% avg / 21 keywords with animated bars.
+- VLM: role match "highly effective gauges, well-balanced highlight/concern layout"; mobile tab bar "usable and clean, 8 icon-only tabs fit comfortably".
+- Lint: 0 errors, 0 warnings. All routes 200. No console/hydration errors.
+
+Stage Summary:
+- App now has 14 features: analysis, cover letter, interview prep, ATS trend, PDF/JSON export, rewrites, keyword map, JD library, shareable links, comparison/diff, batch analysis, before/after preview, role-match score, keyword density meter.
+- Report view is an 8-tab workbench + 3 analyzer modes (single/batch/compare).
+- Landing page Capabilities section has 15 cards. Tagline "One résumé in · fifteen tools out".
+- Next possible features for a future round: résumé version branching (fork from a report, re-analyze the edited "after" text), recruiter-mode (anonymized blind review hiding name/contact), scheduled re-analysis reminder, export to LinkedIn profile JSON, multi-user accounts with per-user history, résumé template generator from the rewritten version, A/B comparison of two rewrites for the same line.

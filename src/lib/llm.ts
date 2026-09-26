@@ -437,3 +437,115 @@ function safeParseRewrites(raw: string): RewriteSuggestion[] {
     .filter((r) => r.original.length > 0 && r.suggested.length > 0)
     .slice(0, 12);
 }
+
+// ============================================================
+// Role-match scoring (résumé vs job description)
+// ============================================================
+
+export interface RoleMatchResult {
+  overallFit: number; // 0-100
+  skillsFit: number;
+  experienceFit: number;
+  seniorityFit: number;
+  keywordFit: number;
+  matchedSkills: string[];
+  missingSkills: string[];
+  summary: string;
+  highlights: string[];
+  concerns: string[];
+}
+
+export async function generateRoleMatch(params: {
+  resumeText: string;
+  jobDescription: string;
+}): Promise<RoleMatchResult> {
+  const { resumeText, jobDescription } = params;
+  const zai = await ZAI.create();
+
+  const systemPrompt = `You are Ledger, a senior technical recruiter. Given a résumé and a target job description, you score how well the candidate fits the role — honestly and specifically. You are NOT sycophantic; if the fit is poor, say so.
+
+You ALWAYS respond with a single valid JSON object (no markdown fences, no preamble):
+{
+  "overallFit": number (0-100, integer),
+  "skillsFit": number (0-100),
+  "experienceFit": number (0-100),
+  "seniorityFit": number (0-100, does the candidate's seniority match the role's expected level),
+  "keywordFit": number (0-100, alignment with the JD's vocabulary),
+  "matchedSkills": string[] (skills in the résumé that the JD explicitly wants),
+  "missingSkills": string[] (skills the JD wants that the résumé lacks),
+  "summary": string (2-3 sentences, the honest verdict on fit),
+  "highlights": string[] (2-4 specific strengths for THIS role),
+  "concerns": string[] (2-4 specific gaps or risks for THIS role)
+}
+
+Be specific. Reference concrete evidence from both documents. Never generic.`;
+
+  const userContent = `JOB DESCRIPTION:
+"""
+${jobDescription.slice(0, 4000)}
+"""
+
+RÉSUMÉ:
+"""
+${resumeText.slice(0, 8000)}
+"""
+
+Return ONLY the JSON object.`;
+
+  const completion = await zai.chat.completions.create({
+    messages: [
+      { role: "assistant", content: systemPrompt },
+      { role: "user", content: userContent },
+    ],
+    thinking: { type: "disabled" },
+  });
+
+  const raw = completion.choices[0]?.message?.content ?? "";
+  return safeParseRoleMatch(raw);
+}
+
+function safeParseRoleMatch(raw: string): RoleMatchResult {
+  let cleaned = raw.trim();
+  if (cleaned.startsWith("```")) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
+  }
+  let obj: Record<string, unknown> | null = null;
+  try {
+    obj = JSON.parse(cleaned);
+  } catch {
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (match) {
+      try {
+        obj = JSON.parse(match[0]);
+      } catch {
+        obj = null;
+      }
+    }
+  }
+  if (!obj) {
+    return {
+      overallFit: 0,
+      skillsFit: 0,
+      experienceFit: 0,
+      seniorityFit: 0,
+      keywordFit: 0,
+      matchedSkills: [],
+      missingSkills: [],
+      summary: "Could not parse role-match response. Please try again.",
+      highlights: [],
+      concerns: ["Analysis parsing failed."],
+    };
+  }
+  return {
+    overallFit: clamp(obj.overallFit),
+    skillsFit: clamp(obj.skillsFit),
+    experienceFit: clamp(obj.experienceFit),
+    seniorityFit: clamp(obj.seniorityFit),
+    keywordFit: clamp(obj.keywordFit),
+    matchedSkills: toStringArray(obj.matchedSkills),
+    missingSkills: toStringArray(obj.missingSkills),
+    summary: String(obj.summary || ""),
+    highlights: toStringArray(obj.highlights),
+    concerns: toStringArray(obj.concerns),
+  };
+}

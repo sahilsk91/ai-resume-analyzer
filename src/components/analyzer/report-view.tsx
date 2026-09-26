@@ -18,6 +18,9 @@ import {
   PenLine,
   MessageCircleQuestion,
   Gauge as GaugeIcon,
+  GitCompareArrows,
+  BarChart3,
+  Target,
 } from "lucide-react";
 import type { AnalysisResult } from "@/lib/types";
 import { ScoreGauge } from "./score-gauge";
@@ -27,6 +30,9 @@ import { InterviewPrepPanel } from "./interview-prep-panel";
 import { RewritePanel } from "./rewrite-panel";
 import { KeywordHighlighter } from "./keyword-highlighter";
 import { ShareButton } from "./share-button";
+import { BeforeAfterPanel } from "./before-after-panel";
+import { RoleMatchPanel } from "./role-match-panel";
+import { KeywordDensity } from "./keyword-density";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -42,14 +48,25 @@ interface ReportViewProps {
   onClear: () => void;
 }
 
-type Tab = "analysis" | "cover-letter" | "interview-prep" | "rewrites" | "keyword-map";
+type Tab =
+  | "analysis"
+  | "cover-letter"
+  | "interview-prep"
+  | "rewrites"
+  | "keyword-map"
+  | "before-after"
+  | "role-match"
+  | "density";
 
 const TABS: { id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "analysis", label: "Analysis", icon: GaugeIcon },
   { id: "cover-letter", label: "Cover Letter", icon: PenLine },
   { id: "interview-prep", label: "Interview Prep", icon: MessageCircleQuestion },
   { id: "rewrites", label: "Rewrites", icon: FileDown },
+  { id: "before-after", label: "Before/After", icon: GitCompareArrows },
   { id: "keyword-map", label: "Keyword Map", icon: Type },
+  { id: "density", label: "Density", icon: BarChart3 },
+  { id: "role-match", label: "Role Match", icon: Target },
 ];
 
 const severityConfig = {
@@ -207,19 +224,21 @@ export function ReportView({ data, onClear }: ReportViewProps) {
       </div>
 
       {/* Tab nav */}
-      <div className="flex items-center gap-1 border-b border-border/60">
+      <div className="-mx-1 flex items-center gap-0.5 overflow-x-auto scroll-thin border-b border-border/60 px-1 pb-px">
         {TABS.map((t) => {
           const active = tab === t.id;
           return (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`relative flex items-center gap-1.5 px-3.5 py-2.5 text-sm transition-colors ${
+              className={`relative flex shrink-0 items-center gap-1.5 px-3 py-2.5 text-sm transition-colors ${
                 active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <t.icon className="h-3.5 w-3.5" />
-              <span className="font-mono text-[11px] uppercase tracking-wide">{t.label}</span>
+              <span className="hidden font-mono text-[11px] uppercase tracking-wide sm:inline">
+                {t.label}
+              </span>
               {active && (
                 <motion.span
                   layoutId="report-tab-underline"
@@ -297,6 +316,45 @@ export function ReportView({ data, onClear }: ReportViewProps) {
                 Résumé text unavailable for this report.
               </div>
             )}
+          </motion.div>
+        )}
+        {tab === "before-after" && (
+          <motion.div
+            key="before-after"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25 }}
+          >
+            <BeforeAfterPanel reportId={data.id} />
+          </motion.div>
+        )}
+        {tab === "density" && (
+          <motion.div
+            key="density"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25 }}
+          >
+            {data.resume?.text ? (
+              <KeywordDensity resumeText={data.resume.text} skills={analysis.skills} />
+            ) : (
+              <div className="rounded-md border border-dashed border-border/70 bg-muted/20 px-6 py-14 text-center text-sm text-muted-foreground">
+                Résumé text unavailable for this report.
+              </div>
+            )}
+          </motion.div>
+        )}
+        {tab === "role-match" && (
+          <motion.div
+            key="role-match"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25 }}
+          >
+            <RoleMatchPanel reportId={data.id} reportJobDescription={analysis.jobDescription} />
           </motion.div>
         )}
       </AnimatePresence>
