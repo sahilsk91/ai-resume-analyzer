@@ -56,8 +56,35 @@ model AnalysisReport {
   feedback     Feedback[]
   coverLetters CoverLetter[]
   interviewPrep InterviewPrep[]
+  rewrites     RewriteSuggestion[]
 
   @@index([resumeId])
+  @@index([createdAt])
+}
+
+model RewriteSuggestion {
+  id        String   @id @default(cuid())
+  reportId  String
+  original  String
+  suggested String
+  rationale String
+  category  String   @default("impact") // impact | clarity | keyword | quantification | verb
+  createdAt DateTime @default(now())
+
+  report AnalysisReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+}
+
+model JobDescription {
+  id        String   @id @default(cuid())
+  title     String
+  company   String?
+  content   String
+  sourceRole String?  // inferred role label
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([createdAt])
 }
 

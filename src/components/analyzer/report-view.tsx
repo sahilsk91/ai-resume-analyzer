@@ -24,6 +24,8 @@ import { ScoreGauge } from "./score-gauge";
 import { ScoreBar } from "./score-bar";
 import { CoverLetterPanel } from "./cover-letter-panel";
 import { InterviewPrepPanel } from "./interview-prep-panel";
+import { RewritePanel } from "./rewrite-panel";
+import { KeywordHighlighter } from "./keyword-highlighter";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -32,16 +34,21 @@ interface ReportViewProps {
     id: string;
     createdAt: string;
     analysis: AnalysisResult;
+    resume?: {
+      text?: string;
+    };
   };
   onClear: () => void;
 }
 
-type Tab = "analysis" | "cover-letter" | "interview-prep";
+type Tab = "analysis" | "cover-letter" | "interview-prep" | "rewrites" | "keyword-map";
 
 const TABS: { id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "analysis", label: "Analysis", icon: GaugeIcon },
   { id: "cover-letter", label: "Cover Letter", icon: PenLine },
   { id: "interview-prep", label: "Interview Prep", icon: MessageCircleQuestion },
+  { id: "rewrites", label: "Rewrites", icon: FileDown },
+  { id: "keyword-map", label: "Keyword Map", icon: Type },
 ];
 
 const severityConfig = {
@@ -255,6 +262,39 @@ export function ReportView({ data, onClear }: ReportViewProps) {
             transition={{ duration: 0.25 }}
           >
             <InterviewPrepPanel reportId={data.id} />
+          </motion.div>
+        )}
+        {tab === "rewrites" && (
+          <motion.div
+            key="rewrites"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25 }}
+          >
+            <RewritePanel reportId={data.id} />
+          </motion.div>
+        )}
+        {tab === "keyword-map" && (
+          <motion.div
+            key="keyword-map"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25 }}
+          >
+            {data.resume?.text ? (
+              <KeywordHighlighter
+                resumeText={data.resume.text}
+                fileName={analysis.fileName}
+                wordCount={analysis.wordCount}
+                skills={analysis.skills}
+              />
+            ) : (
+              <div className="rounded-md border border-dashed border-border/70 bg-muted/20 px-6 py-14 text-center text-sm text-muted-foreground">
+                Résumé text unavailable for this report.
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

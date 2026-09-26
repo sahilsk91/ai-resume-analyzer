@@ -6,6 +6,7 @@ import { UploadCloud, FileText, X, Loader2, ScanLine, Briefcase } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { JobDescriptionLibrary } from "./job-description-library";
 import { cn } from "@/lib/utils";
 
 interface UploadCardProps {
@@ -198,13 +199,19 @@ export function UploadCard({ onAnalyze, loading, error }: UploadCardProps) {
 
         {/* Optional job description */}
         <div className="mt-5 border-t border-border/60 pt-4">
-          <label className="mb-2 flex items-center gap-1.5 text-sm font-medium text-foreground">
-            <Briefcase className="h-3.5 w-3.5 text-muted-foreground" />
-            Target job description
-            <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-              optional
-            </span>
-          </label>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <label className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+              <Briefcase className="h-3.5 w-3.5 text-muted-foreground" />
+              Target job description
+              <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                optional
+              </span>
+            </label>
+            <JobDescriptionLibrary
+              currentContent={jobDescription}
+              onApply={(content) => setJobDescription(content)}
+            />
+          </div>
           <Textarea
             value={jobDescription}
             onChange={(e) => setJobDescription(e.target.value)}

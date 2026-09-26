@@ -352,3 +352,88 @@ function safeParseQuestions(raw: string): InterviewQuestion[] {
     .filter((q) => q.question.length > 0)
     .slice(0, 10);
 }
+
+// ============================================================
+// Résumé rewriting suggestions (line-by-line)
+// ============================================================
+
+export type RewriteCategory = "impact" | "clarity" | "keyword" | "quantification" | "verb";
+
+export interface RewriteSuggestion {
+  original: string;
+  suggested: string;
+  rationale: string;
+  category: RewriteCategory;
+}
+
+export async function generateRewriteSuggestions(params: {
+  resumeText: string;
+  jobDescription?: string;
+}): Promise<RewriteSuggestion[]> {
+  const { resumeText, jobDescription } = params;
+  const zai = await ZAI.create();
+
+  const systemPrompt = `You are Ledger, an executive résumé editor. You rewrite weak résumé lines into strong ones using the recruiter's playbook: action verbs, quantified outcomes, concrete scope, role-aligned keywords. You do NOT invent metrics — if a number isn't in the original, you suggest a placeholder like "[X%]" so the candidate fills it in.
+
+You ALWAYS respond with a single valid JSON array (no markdown fences, no preamble). The array contains 6-10 objects, each:
+{
+  "original": string (the exact weak line/phrase from the résumé — copy verbatim),
+  "suggested": string (the rewritten, stronger version),
+  "rationale": string (1 short sentence: what was weak and why the rewrite is better),
+  "category": "impact" | "clarity" | "keyword" | "quantification" | "verb"
+}
+
+Pick the 6-10 weakest, most improvable lines from the résumé. Prioritize vague verbs ("responsible for", "helped with", "worked on"), unquantified claims, and missing role keywords. Skip lines that are already strong.`;
+
+  const userContent = `RÉSUMÉ:
+"""
+${resumeText.slice(0, 10000)}
+"""
+${jobDescription ? `\nTARGET JOB DESCRIPTION (use to inform keyword/category choices):\n"""\n${jobDescription.slice(0, 2500)}\n"""\n` : ""}
+Return ONLY the JSON array.`;
+
+  const completion = await zai.chat.completions.create({
+    messages: [
+      { role: "assistant", content: systemPrompt },
+      { role: "user", content: userContent },
+    ],
+    thinking: { type: "disabled" },
+  });
+
+  const raw = completion.choices[0]?.message?.content ?? "";
+  return safeParseRewrites(raw);
+}
+
+function safeParseRewrites(raw: string): RewriteSuggestion[] {
+  let cleaned = raw.trim();
+  if (cleaned.startsWith("```")) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
+  }
+  let arr: unknown = null;
+  try {
+    arr = JSON.parse(cleaned);
+  } catch {
+    const match = cleaned.match(/\[[\s\S]*\]/);
+    if (match) {
+      try {
+        arr = JSON.parse(match[0]);
+      } catch {
+        arr = null;
+      }
+    }
+  }
+  if (!Array.isArray(arr)) return [];
+  const validCats = ["impact", "clarity", "keyword", "quantification", "verb"] as const;
+  return arr
+    .filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null)
+    .map((x) => ({
+      original: String(x.original || "").trim(),
+      suggested: String(x.suggested || "").trim(),
+      rationale: String(x.rationale || "").trim(),
+      category: (validCats as readonly string[]).includes(String(x.category))
+        ? (x.category as RewriteCategory)
+        : "impact",
+    }))
+    .filter((r) => r.original.length > 0 && r.suggested.length > 0)
+    .slice(0, 12);
+}

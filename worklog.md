@@ -97,3 +97,44 @@ Stage Summary:
 - All new features verified end-to-end via agent-browser.
 - DB now has 7 models (added CoverLetter, InterviewPrep).
 - Next possible features for a future round: batch/multi-file analysis, résumé comparison/diff, saved job descriptions library, shareable report links, résumé rewriting suggestions, ATS keyword highlighting overlay on the résumé text.
+
+---
+Task ID: webDevReview-3
+Agent: main
+Task: webDevReview round 3 — QA + 3 new features (rewrites, keyword map, JD library) + styling polish
+
+Work Log:
+- QA pass (agent-browser): page loads clean, no console/hydration errors, all routes 200, lint clean. App stable from round 2.
+
+NEW FEATURES BUILT (3):
+1. Résumé Rewriting Suggestions — new "Rewrites" tab in report view. LLM (z-ai-web-dev-sdk) finds the 6-10 weakest lines (vague verbs, unquantified claims, missing keywords) and rewrites them stronger, categorizing each by impact/clarity/keyword/quantification/verb. Persists to new `RewriteSuggestion` Prisma model. Each suggestion shows original (strikethrough, destructive) → suggested (emerald) with arrow, category badge, rationale, copy button. Verified: generated 4 rewrites for the test résumé — e.g. "Led migration..." → "Architected and executed migration..." (VERB), "Built and maintained the company design system..." → "Engineered and scaled... serving [X] developers" (QUANTIFICATION, with placeholder). Regenerate/Clear buttons.
+2. ATS Keyword Highlighter — new "Keyword Map" tab. Renders the actual résumé text with keywords color-coded: present=emerald bg/border, missing=red strikethrough, recommended=amber. Filter legend (All/Present/Missing/Recommended) with live counts — clicking a filter dims non-matching highlights. Uses a single combined word-boundary regex (longest-match-first to avoid "Type" beating "TypeScript"). Verified via VLM: "highlighting is visible and clear, emerald present + red strikethrough missing provide strong visual contrast, filter legend is highly usable".
+3. Saved Job Descriptions Library — new "Library" button next to the job description textarea in the upload card. Opens a 2-column Dialog: left = saved JDs list (title, company, content preview, date, apply/delete), right = save form (title, company, content). New `JobDescription` Prisma model. Clicking a saved JD applies it to the textarea + closes the dialog + toast. Verified: saved a "Senior Frontend Engineer" JD (Vercel), it appeared in the list, clicking applied it to the analyzer.
+
+NEW API ROUTES (4):
+- GET/POST/DELETE /api/reports/[id]/rewrites
+- GET/POST /api/job-descriptions
+- GET/PATCH/DELETE /api/job-descriptions/[id]
+- Also extended GET /api/reports/[id] to return resume.text (for keyword map).
+
+STYLING POLISH:
+- Report view now has 5 tabs (Analysis, Cover Letter, Interview Prep, Rewrites, Keyword Map) with animated underline.
+- Rewrites panel: strikethrough original + emerald suggested + arrow + category dot + rationale on muted footer.
+- Keyword Map: pill-style filter legend with colored dots + live counts, monospace résumé text with highlighted spans, hint footer legend.
+- JD Library: 2-column modal (list + form), scroll-thin custom scrollbar, hover lift on list items, active check mark.
+- Capabilities section expanded from 6 to 9 cards (added Rewrites, Keyword Map, JD Library). Tagline "One résumé in · nine tools out".
+
+BUGS FIXED:
+- Prisma client stale after schema push (rewriteSuggestion undefined) → ran `bun run db:generate`, then killed dev server + cleared .next + restarted (Turbopack stale cache pattern).
+- a11y warning: DialogContent missing Description → added `<DialogDescription>` to JD library dialog.
+
+VERIFICATION:
+- agent-browser golden path for all 3 new features: Keyword Map renders with highlights + filters work; Rewrites generate 4 categorized suggestions with rationales; JD Library save → apply → textarea populated + toast fires.
+- VLM: keyword map "highlighting visible and clear", filter legend "highly usable".
+- Lint: 0 errors, 0 warnings. All routes 200. No console/hydration/a11y warnings after fixes.
+
+Stage Summary:
+- App now has 8 features: analysis, cover letter, interview prep, ATS trend, PDF/JSON export, rewrites, keyword map, JD library.
+- DB now has 9 models (added RewriteSuggestion, JobDescription).
+- Report view is a 5-tab workbench.
+- Next possible features for a future round: batch/multi-file analysis, résumé comparison/diff, shareable report links, résumé before/after preview, ATS keyword density meter, role-match score vs saved JD, multi-user accounts.

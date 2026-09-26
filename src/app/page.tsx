@@ -7,6 +7,9 @@ import {
   MessageCircleQuestion,
   FileDown,
   TrendingUp,
+  Wand2,
+  Type,
+  Bookmark,
 } from "lucide-react";
 import { SiteHeader } from "@/components/analyzer/site-header";
 import { SiteFooter } from "@/components/analyzer/site-footer";
@@ -200,6 +203,24 @@ function Capabilities() {
       title: "Notes you can act on",
       body: "Specific, actionable feedback per category — not 'add more keywords' but exactly which keywords and where.",
     },
+    {
+      icon: Wand2,
+      kicker: "Rewrites",
+      title: "Sharpen the weak lines",
+      body: "The model finds your vaguest verbs and unquantified claims, rewrites them stronger — flagging [X%] placeholders where you should add a number.",
+    },
+    {
+      icon: Type,
+      kicker: "Keyword Map",
+      title: "Your résumé, annotated",
+      body: "See exactly which keywords are present (emerald), missing (red strikethrough), or worth adding (amber) — overlaid on your actual résumé text.",
+    },
+    {
+      icon: Bookmark,
+      kicker: "JD Library",
+      title: "Saved role descriptions",
+      body: "Pin a target job description once, reuse it across analyses to keep keyword calibration consistent across iterations.",
+    },
   ];
 
   return (
@@ -215,7 +236,7 @@ function Capabilities() {
             </h2>
           </div>
           <p className="hidden font-mono text-[10px] uppercase tracking-wider text-muted-foreground sm:block">
-            One résumé in · six tools out
+            One résumé in · nine tools out
           </p>
         </div>
 

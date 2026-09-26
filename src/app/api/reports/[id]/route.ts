@@ -71,6 +71,7 @@ export async function GET(
         fileName: report.resume.fileName,
         fileSize: report.resume.fileSize,
         wordCount: report.resume.wordCount,
+        text: report.resume.text,
         createdAt: report.resume.createdAt,
       },
     });

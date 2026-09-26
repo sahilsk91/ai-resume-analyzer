@@ -12,6 +12,9 @@ interface ActiveReport {
   id: string;
   createdAt: string;
   analysis: AnalysisResult;
+  resume?: {
+    text?: string;
+  };
 }
 
 const LOADING_STEPS = [
@@ -89,6 +92,7 @@ export function Analyzer() {
           id: data.id,
           createdAt: data.createdAt,
           analysis: data.analysis,
+          resume: { text: params.resumeText || undefined },
         };
         setActive(report);
         setHistory((h) => [
@@ -127,6 +131,7 @@ export function Analyzer() {
         id: data.id,
         createdAt: data.createdAt,
         analysis: data.analysis,
+        resume: data.resume ? { text: data.resume.text } : undefined,
       });
     } catch (err) {
       toast.error("Could not load report", {
