@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { generateRewriteSuggestions } from "@/lib/llm";
+import { resolveReportInput, persistBestEffort } from "@/lib/report-input";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(
@@ -33,23 +35,28 @@ export async function GET(
 }
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
-    const report = await db.analysisReport.findUnique({
-      where: { id },
-      include: { resume: true },
-    });
-    if (!report) return NextResponse.json({ error: "Report not found." }, { status: 404 });
+    const body = await req.json().catch(() => ({}));
 
-    // Replace any prior set
-    await db.rewriteSuggestion.deleteMany({ where: { reportId: report.id } });
+    const input = await resolveReportInput(id, body);
+    if ("error" in input) {
+      return NextResponse.json({ error: input.error }, { status: 404 });
+    }
+
+    // Replace any prior set (best-effort — skipped when stateless)
+    if (input.reportId) {
+      await persistBestEffort(() =>
+        db.rewriteSuggestion.deleteMany({ where: { reportId: input.reportId as string } })
+      );
+    }
 
     const suggestions = await generateRewriteSuggestions({
-      resumeText: report.resume.text,
-      jobDescription: report.jobDescription ?? undefined,
+      resumeText: input.resumeText,
+      jobDescription: input.jobDescription,
     });
 
     if (!suggestions.length) {
@@ -59,28 +66,45 @@ export async function POST(
       );
     }
 
-    await db.rewriteSuggestion.createMany({
-      data: suggestions.map((s) => ({
-        reportId: report.id,
+    if (input.reportId) {
+      const reportId = input.reportId;
+      await persistBestEffort(() =>
+        db.rewriteSuggestion.createMany({
+          data: suggestions.map((s) => ({
+            reportId,
+            original: s.original,
+            suggested: s.suggested,
+            rationale: s.rationale,
+            category: s.category,
+          })),
+        })
+      );
+      const saved = await persistBestEffort(() =>
+        db.rewriteSuggestion.findMany({
+          where: { reportId },
+          orderBy: { createdAt: "asc" },
+        })
+      );
+      if (saved) {
+        return NextResponse.json({
+          rewrites: saved.map((r) => ({
+            id: r.id,
+            original: r.original,
+            suggested: r.suggested,
+            rationale: r.rationale,
+            category: r.category,
+          })),
+        });
+      }
+    }
+
+    return NextResponse.json({
+      rewrites: suggestions.map((s, i) => ({
+        id: `local-${Date.now()}-${i}`,
         original: s.original,
         suggested: s.suggested,
         rationale: s.rationale,
         category: s.category,
-      })),
-    });
-
-    const saved = await db.rewriteSuggestion.findMany({
-      where: { reportId: report.id },
-      orderBy: { createdAt: "asc" },
-    });
-
-    return NextResponse.json({
-      rewrites: saved.map((r) => ({
-        id: r.id,
-        original: r.original,
-        suggested: r.suggested,
-        rationale: r.rationale,
-        category: r.category,
       })),
     });
   } catch (err) {

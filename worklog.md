@@ -223,3 +223,40 @@ Stage Summary:
 - Report view is an 8-tab workbench + 3 analyzer modes (single/batch/compare).
 - Landing page Capabilities section has 15 cards. Tagline "One résumé in · fifteen tools out".
 - Next possible features for a future round: résumé version branching (fork from a report, re-analyze the edited "after" text), recruiter-mode (anonymized blind review hiding name/contact), scheduled re-analysis reminder, export to LinkedIn profile JSON, multi-user accounts with per-user history, résumé template generator from the rewritten version, A/B comparison of two rewrites for the same line.
+
+---
+Task ID: vercel-deploy-1
+Agent: main
+Task: Make it work properly on Vercel (user: "build it on vercel, make it work")
+
+Work Log:
+- Build fixes: `build` is now `prisma generate && next build` (+ postinstall); dropped the stale standalone cp hack. All 15 API routes got `force-dynamic`. Batch maxDuration 300->60 (plan ceiling).
+- No hosted DB (user chose skip): SQLite now self-boots on /tmp from DDL embedded in src/lib/db.ts (top-level await, 10s cap, per-route try/catch fallback intact).
+- AI on Vercel: z-ai-web-dev-sdk only reads .z-ai-config files, so added env-var path (Z_AI_BASE_URL/Z_AI_API_KEY/Z_AI_MODEL) + model injection via complete() helper in src/lib/llm.ts.
+- PDF lib swapped pdf-parse -> unpdf (pdf-parse v2 needs DOMMatrix, crashes all serverless invocations).
+- NVIDIA key: correct host is integrate.api.nvidia.com (integrator.* is NXDOMAIN); llama-3.1-70b is EOL, now using moonshotai/kimi-k3.
+- Live verification: AI analysis (editorial summary), cover letter (214w grounded), role-match (88), all 200 + persisted per-instance. History/share/rewrites verified locally on fresh DB.
+- KNOWN LIMIT: /tmp is per-instance, so history/share/JD-library miss across instances (404s observed). Needs hosted Postgres (Neon URL -> switch provider, push, redeploy) for real persistence.
+
+---
+Task ID: vercel-deploy-2 (speed fix)
+- User screenshot: JSON.parse error + "so slow". Root cause: Kimi K3 via NVIDIA took >60s, Vercel killed with 504 HTML, client res.json() blew up.
+- Fixes: max_tokens 2500 ceiling + temp 0.3 in complete(); trimmed prompt slices (resume 12k->7k/6k, JD 4k->2.5k); client parses text-first with human timeout message; unpersisted reports no longer poison history.
+- Model: kimi-k3 too slow/flaky; probed account entitlements (mistral-large-2, kimi-k2.6, gemma-3-12b all 404 for this key). openai/gpt-oss-20b returns clean JSON in ~2s. Z_AI_MODEL now gpt-oss-20b.
+- Live: full analysis 200 in ~18s, persisted. PDF lib already unpdf (DOMMatrix crash fixed prior deploy).
+
+---
+Task ID: vercel-deploy-3 (all tabs stateless)
+- Cross-instance /tmp DB made every follow-up tab 404. Fix: tabs no longer need the DB.
+- New src/lib/report-input.ts (body resumeText preferred, DB fallback, best-effort persist) + src/lib/local-cache.ts (browser mirror) + src/lib/report-pdf.ts (extracted builder).
+- Stateless: cover/prep/rewrites/role-match POSTs accept resumeText; before-after POST {originalText, rewrites}; export POST full payload; analyze echoes resume text.
+- Frontend: panels send resume text, mirror artifacts to localStorage, export downloads via POST blob, history merges server+cache.
+- Rewrites needed slimming (4-6 items, 1500 tokens) to fit 60s; model gpt-oss-20b.
+- Live verified: analysis 200, cover 300w, prep 9Q, rewrites 4, role-match 95, before-after 4/4, export PDF 5.3KB.
+
+---
+Task ID: vercel-deploy-4 (real-resume timeout)
+- User pasted a real PDF + JD, got timeout message. Logs: full 60s Vercel timeout. gpt-oss-20b too slow on real-size outputs.
+- Probed account-entitled models: nemotron-3.5-lightning-30b-a3b returns clean JSON in ~16s. Switched Z_AI_MODEL to it.
+- Trimmed analysis output: strengths/weaknesses 3-4, feedback exactly 5-6 (cap 12->6).
+- Live with 300-word SDE resume + JD: 200 in 8.9s, ATS 92, 5 feedback items.

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { readCache, writeCache, prepKey } from "@/lib/local-cache";
 
 interface Question {
   question: string;
@@ -29,6 +30,9 @@ interface Set {
 
 interface InterviewPrepPanelProps {
   reportId: string;
+  resumeText?: string;
+  jobDescription?: string;
+  summary?: string;
 }
 
 const CATEGORY_CONFIG: Record<Question["category"], { label: string; tone: string; dot: string }> = {
@@ -39,7 +43,7 @@ const CATEGORY_CONFIG: Record<Question["category"], { label: string; tone: strin
   situational: { label: "Situational", tone: "text-[oklch(0.55_0.16_30)]", dot: "bg-[oklch(0.65_0.16_30)]" },
 };
 
-export function InterviewPrepPanel({ reportId }: InterviewPrepPanelProps) {
+export function InterviewPrepPanel({ reportId, resumeText, jobDescription, summary }: InterviewPrepPanelProps) {
   const [sets, setSets] = useState<Set[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingList, setLoadingList] = useState(true);
@@ -47,15 +51,26 @@ export function InterviewPrepPanel({ reportId }: InterviewPrepPanelProps) {
   const [expandedQ, setExpandedQ] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const key = prepKey(reportId);
+    const applyCached = () => {
+      const cached = readCache<Set[]>(key);
+      if (cached && cached.length > 0) {
+        setSets(cached);
+        setExpandedId(cached[0].id);
+      }
+    };
     try {
       const res = await fetch(`/api/reports/${reportId}/interview-prep`, { cache: "no-store" });
       const data = await res.json();
-      if (data.sets) {
+      if (res.ok && data.sets) {
         setSets(data.sets);
         if (data.sets[0]) setExpandedId(data.sets[0].id);
+        writeCache(key, data.sets);
+      } else {
+        applyCached();
       }
     } catch {
-      /* silent */
+      applyCached();
     } finally {
       setLoadingList(false);
     }
@@ -68,10 +83,18 @@ export function InterviewPrepPanel({ reportId }: InterviewPrepPanelProps) {
   const generate = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/reports/${reportId}/interview-prep`, { method: "POST" });
+      const res = await fetch(`/api/reports/${reportId}/interview-prep`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resumeText, jobDescription, summary }),
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Generation failed.");
-      setSets((prev) => [{ ...data }, ...prev]);
+      setSets((prev) => {
+        const next = [{ ...data }, ...prev];
+        writeCache(prepKey(reportId), next);
+        return next;
+      });
       setExpandedId(data.id);
       toast.success("Interview prep generated", {
         description: `${data.questions.length} questions`,
@@ -83,17 +106,20 @@ export function InterviewPrepPanel({ reportId }: InterviewPrepPanelProps) {
     } finally {
       setLoading(false);
     }
-  }, [reportId]);
+  }, [reportId, resumeText, jobDescription, summary]);
 
   const remove = useCallback(async (id: string) => {
     const prev = sets;
-    setSets((s) => s.filter((x) => x.id !== id));
+    const next = sets.filter((x) => x.id !== id);
+    setSets(next);
+    writeCache(prepKey(reportId), next);
     if (expandedId === id) setExpandedId(null);
     try {
       await fetch(`/api/reports/${reportId}/interview-prep?setId=${id}`, { method: "DELETE" });
       toast.success("Deleted");
     } catch {
       setSets(prev);
+      writeCache(prepKey(reportId), prev);
       toast.error("Delete failed");
     }
   }, [sets, reportId, expandedId]);

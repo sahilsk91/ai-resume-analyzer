@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { generateCoverLetter, type CoverLetterTone } from "@/lib/llm";
+import { resolveReportInput, persistBestEffort } from "@/lib/report-input";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const VALID_TONES: CoverLetterTone[] = ["professional", "enthusiastic", "concise", "formal"];
@@ -45,15 +47,14 @@ export async function POST(
       ? (body.tone as CoverLetterTone)
       : "professional";
 
-    const report = await db.analysisReport.findUnique({
-      where: { id },
-      include: { resume: true },
-    });
-    if (!report) return NextResponse.json({ error: "Report not found." }, { status: 404 });
+    const input = await resolveReportInput(id, body);
+    if ("error" in input) {
+      return NextResponse.json({ error: input.error }, { status: 404 });
+    }
 
     const content = await generateCoverLetter({
-      resumeText: report.resume.text,
-      jobDescription: report.jobDescription ?? undefined,
+      resumeText: input.resumeText,
+      jobDescription: input.jobDescription,
       tone,
     });
 
@@ -65,21 +66,20 @@ export async function POST(
     }
 
     const wordCount = content.trim().split(/\s+/).length;
-    const saved = await db.coverLetter.create({
-      data: {
-        reportId: report.id,
-        content,
-        tone,
-        wordCount,
-      },
-    });
+    const saved = input.reportId
+      ? await persistBestEffort(() =>
+          db.coverLetter.create({
+            data: { reportId: input.reportId as string, content, tone, wordCount },
+          })
+        )
+      : null;
 
     return NextResponse.json({
-      id: saved.id,
-      tone: saved.tone,
-      content: saved.content,
-      wordCount: saved.wordCount,
-      createdAt: saved.createdAt,
+      id: saved?.id ?? `local-${Date.now()}`,
+      tone,
+      content,
+      wordCount,
+      createdAt: saved?.createdAt ?? new Date().toISOString(),
     });
   } catch (err) {
     console.error("[cover-letter POST]", err);

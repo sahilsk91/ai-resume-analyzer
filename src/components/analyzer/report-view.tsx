@@ -139,7 +139,25 @@ export function ReportView({ data, onClear }: ReportViewProps) {
   const downloadPdf = async () => {
     setExporting(true);
     try {
-      const res = await fetch(`/api/reports/${data.id}/export`);
+      // Stateless POST: carries the full report so export never depends on
+      // which serverless instance holds the database row.
+      const res = await fetch(`/api/reports/${data.id}/export`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: analysis.fileName,
+          wordCount: analysis.wordCount,
+          createdAt,
+          atsScore: analysis.atsScore,
+          overallScore: analysis.overallScore,
+          scores: analysis.scores,
+          summary: analysis.summary,
+          strengths: analysis.strengths,
+          weaknesses: analysis.weaknesses,
+          skills: analysis.skills,
+          feedback: analysis.feedback,
+        }),
+      });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || "Export failed");
@@ -271,7 +289,7 @@ export function ReportView({ data, onClear }: ReportViewProps) {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.25 }}
           >
-            <CoverLetterPanel reportId={data.id} />
+            <CoverLetterPanel reportId={data.id} resumeText={data.resume?.text} jobDescription={analysis.jobDescription} />
           </motion.div>
         )}
         {tab === "interview-prep" && (
@@ -282,7 +300,7 @@ export function ReportView({ data, onClear }: ReportViewProps) {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.25 }}
           >
-            <InterviewPrepPanel reportId={data.id} />
+            <InterviewPrepPanel reportId={data.id} resumeText={data.resume?.text} jobDescription={analysis.jobDescription} summary={analysis.summary} />
           </motion.div>
         )}
         {tab === "rewrites" && (
@@ -293,7 +311,7 @@ export function ReportView({ data, onClear }: ReportViewProps) {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.25 }}
           >
-            <RewritePanel reportId={data.id} />
+            <RewritePanel reportId={data.id} resumeText={data.resume?.text} jobDescription={analysis.jobDescription} />
           </motion.div>
         )}
         {tab === "keyword-map" && (
@@ -326,7 +344,7 @@ export function ReportView({ data, onClear }: ReportViewProps) {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.25 }}
           >
-            <BeforeAfterPanel reportId={data.id} />
+            <BeforeAfterPanel reportId={data.id} resumeText={data.resume?.text} />
           </motion.div>
         )}
         {tab === "density" && (
@@ -354,7 +372,7 @@ export function ReportView({ data, onClear }: ReportViewProps) {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.25 }}
           >
-            <RoleMatchPanel reportId={data.id} reportJobDescription={analysis.jobDescription} />
+            <RoleMatchPanel reportId={data.id} reportJobDescription={analysis.jobDescription} resumeText={data.resume?.text} />
           </motion.div>
         )}
       </AnimatePresence>

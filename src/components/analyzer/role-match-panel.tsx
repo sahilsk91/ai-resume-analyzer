@@ -38,6 +38,7 @@ interface MatchResult {
 interface RoleMatchPanelProps {
   reportId: string;
   reportJobDescription?: string;
+  resumeText?: string;
 }
 
 interface ScoreGaugeMiniProps {
@@ -95,7 +96,7 @@ function ScoreGaugeMini({ value, label, size = 88 }: ScoreGaugeMiniProps) {
   );
 }
 
-export function RoleMatchPanel({ reportId, reportJobDescription }: RoleMatchPanelProps) {
+export function RoleMatchPanel({ reportId, reportJobDescription, resumeText }: RoleMatchPanelProps) {
   const [savedJDs, setSavedJDs] = useState<SavedJD[]>([]);
   const [selectedJdId, setSelectedJdId] = useState<string>("");
   const [loadingJDs, setLoadingJDs] = useState(true);
@@ -129,6 +130,7 @@ export function RoleMatchPanel({ reportId, reportJobDescription }: RoleMatchPane
       const body: Record<string, string> = {};
       if (selectedJdId) body.jobDescriptionId = selectedJdId;
       else if (reportJobDescription) body.jobDescription = reportJobDescription;
+      if (resumeText) body.resumeText = resumeText;
 
       const res = await fetch(`/api/reports/${reportId}/role-match`, {
         method: "POST",
@@ -149,7 +151,7 @@ export function RoleMatchPanel({ reportId, reportJobDescription }: RoleMatchPane
     } finally {
       setRunning(false);
     }
-  }, [selectedJdId, reportJobDescription, reportId]);
+  }, [selectedJdId, reportJobDescription, resumeText, reportId]);
 
   const canRun = (selectedJdId || reportJobDescription) && !running;
 

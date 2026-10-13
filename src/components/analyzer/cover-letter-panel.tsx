@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { readCache, writeCache, coverKey } from "@/lib/local-cache";
 
 type Tone = "professional" | "enthusiastic" | "concise" | "formal";
 
@@ -28,6 +29,8 @@ interface Letter {
 
 interface CoverLetterPanelProps {
   reportId: string;
+  resumeText?: string;
+  jobDescription?: string;
 }
 
 const TONE_LABELS: Record<Tone, string> = {
@@ -37,7 +40,7 @@ const TONE_LABELS: Record<Tone, string> = {
   formal: "Formal",
 };
 
-export function CoverLetterPanel({ reportId }: CoverLetterPanelProps) {
+export function CoverLetterPanel({ reportId, resumeText, jobDescription }: CoverLetterPanelProps) {
   const [letters, setLetters] = useState<Letter[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingList, setLoadingList] = useState(true);
@@ -46,15 +49,26 @@ export function CoverLetterPanel({ reportId }: CoverLetterPanelProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const key = coverKey(reportId);
+    const applyCached = () => {
+      const cached = readCache<Letter[]>(key);
+      if (cached && cached.length > 0) {
+        setLetters(cached);
+        setExpandedId(cached[0].id);
+      }
+    };
     try {
       const res = await fetch(`/api/reports/${reportId}/cover-letter`, { cache: "no-store" });
       const data = await res.json();
-      if (data.coverLetters) {
+      if (res.ok && data.coverLetters) {
         setLetters(data.coverLetters);
         if (data.coverLetters[0]) setExpandedId(data.coverLetters[0].id);
+        writeCache(key, data.coverLetters);
+      } else {
+        applyCached();
       }
     } catch {
-      /* silent */
+      applyCached();
     } finally {
       setLoadingList(false);
     }
@@ -70,11 +84,15 @@ export function CoverLetterPanel({ reportId }: CoverLetterPanelProps) {
       const res = await fetch(`/api/reports/${reportId}/cover-letter`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tone }),
+        body: JSON.stringify({ tone, resumeText, jobDescription }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Generation failed.");
-      setLetters((prev) => [data, ...prev]);
+      setLetters((prev) => {
+        const next = [data, ...prev];
+        writeCache(coverKey(reportId), next);
+        return next;
+      });
       setExpandedId(data.id);
       toast.success("Cover letter drafted", { description: `${TONE_LABELS[tone]} · ${data.wordCount} words` });
     } catch (err) {
@@ -84,17 +102,20 @@ export function CoverLetterPanel({ reportId }: CoverLetterPanelProps) {
     } finally {
       setLoading(false);
     }
-  }, [reportId, tone]);
+  }, [reportId, tone, resumeText, jobDescription]);
 
   const remove = useCallback(async (id: string) => {
     const prev = letters;
-    setLetters((l) => l.filter((x) => x.id !== id));
+    const next = letters.filter((x) => x.id !== id);
+    setLetters(next);
+    writeCache(coverKey(reportId), next);
     if (expandedId === id) setExpandedId(null);
     try {
       await fetch(`/api/reports/${reportId}/cover-letter?letterId=${id}`, { method: "DELETE" });
       toast.success("Deleted");
     } catch {
       setLetters(prev);
+      writeCache(coverKey(reportId), prev);
       toast.error("Delete failed");
     }
   }, [letters, reportId, expandedId]);

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { readCache, writeCache, dropCache, rewriteKey } from "@/lib/local-cache";
 
 type Category = "impact" | "clarity" | "keyword" | "quantification" | "verb";
 
@@ -27,6 +28,8 @@ interface Rewrite {
 
 interface RewritePanelProps {
   reportId: string;
+  resumeText?: string;
+  jobDescription?: string;
 }
 
 const CATEGORY_CONFIG: Record<Category, { label: string; tone: string; dot: string }> = {
@@ -37,19 +40,27 @@ const CATEGORY_CONFIG: Record<Category, { label: string; tone: string; dot: stri
   verb: { label: "Verb", tone: "text-[oklch(0.55_0.16_30)]", dot: "bg-[oklch(0.65_0.16_30)]" },
 };
 
-export function RewritePanel({ reportId }: RewritePanelProps) {
+export function RewritePanel({ reportId, resumeText, jobDescription }: RewritePanelProps) {
   const [rewrites, setRewrites] = useState<Rewrite[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingList, setLoadingList] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const key = rewriteKey(reportId);
     try {
       const res = await fetch(`/api/reports/${reportId}/rewrites`, { cache: "no-store" });
       const data = await res.json();
-      if (data.rewrites) setRewrites(data.rewrites);
+      if (res.ok && data.rewrites) {
+        setRewrites(data.rewrites);
+        writeCache(key, data.rewrites);
+      } else {
+        const cached = readCache<Rewrite[]>(key);
+        if (cached) setRewrites(cached);
+      }
     } catch {
-      /* silent */
+      const cached = readCache<Rewrite[]>(rewriteKey(reportId));
+      if (cached) setRewrites(cached);
     } finally {
       setLoadingList(false);
     }
@@ -62,10 +73,15 @@ export function RewritePanel({ reportId }: RewritePanelProps) {
   const generate = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/reports/${reportId}/rewrites`, { method: "POST" });
+      const res = await fetch(`/api/reports/${reportId}/rewrites`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resumeText, jobDescription }),
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Generation failed.");
       setRewrites(data.rewrites);
+      writeCache(rewriteKey(reportId), data.rewrites);
       toast.success("Rewrites generated", {
         description: `${data.rewrites.length} suggestions`,
       });
@@ -76,16 +92,18 @@ export function RewritePanel({ reportId }: RewritePanelProps) {
     } finally {
       setLoading(false);
     }
-  }, [reportId]);
+  }, [reportId, resumeText, jobDescription]);
 
   const clear = useCallback(async () => {
     const prev = rewrites;
     setRewrites([]);
+    dropCache(rewriteKey(reportId));
     try {
       await fetch(`/api/reports/${reportId}/rewrites`, { method: "DELETE" });
       toast.success("Cleared");
     } catch {
       setRewrites(prev);
+      writeCache(rewriteKey(reportId), prev);
       toast.error("Clear failed");
     }
   }, [rewrites, reportId]);

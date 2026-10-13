@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { generateInterviewPrep } from "@/lib/llm";
+import { resolveReportInput, persistBestEffort } from "@/lib/report-input";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(
@@ -31,21 +33,22 @@ export async function GET(
 }
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
-    const report = await db.analysisReport.findUnique({
-      where: { id },
-      include: { resume: true },
-    });
-    if (!report) return NextResponse.json({ error: "Report not found." }, { status: 404 });
+    const body = await req.json().catch(() => ({}));
+
+    const input = await resolveReportInput(id, body);
+    if ("error" in input) {
+      return NextResponse.json({ error: input.error }, { status: 404 });
+    }
 
     const questions = await generateInterviewPrep({
-      resumeText: report.resume.text,
-      jobDescription: report.jobDescription ?? undefined,
-      analysisSummary: report.summary,
+      resumeText: input.resumeText,
+      jobDescription: input.jobDescription,
+      analysisSummary: input.summary,
     });
 
     if (!questions.length) {
@@ -55,17 +58,21 @@ export async function POST(
       );
     }
 
-    const saved = await db.interviewPrep.create({
-      data: {
-        reportId: report.id,
-        questionsJson: JSON.stringify(questions),
-      },
-    });
+    const saved = input.reportId
+      ? await persistBestEffort(() =>
+          db.interviewPrep.create({
+            data: {
+              reportId: input.reportId as string,
+              questionsJson: JSON.stringify(questions),
+            },
+          })
+        )
+      : null;
 
     return NextResponse.json({
-      id: saved.id,
+      id: saved?.id ?? `local-${Date.now()}`,
       questions,
-      createdAt: saved.createdAt,
+      createdAt: saved?.createdAt ?? new Date().toISOString(),
     });
   } catch (err) {
     console.error("[interview-prep POST]", err);

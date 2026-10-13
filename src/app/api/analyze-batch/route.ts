@@ -5,7 +5,8 @@ import { analyzeResume } from "@/lib/llm";
 import type { AnalysisResult } from "@/lib/types";
 
 export const runtime = "nodejs";
-export const maxDuration = 300; // allow up to 5 min for batch
+export const dynamic = "force-dynamic";
+export const maxDuration = 60; // Vercel Hobby/Pro safe ceiling for one batch
 
 interface BatchResult {
   index: number;
@@ -132,7 +133,7 @@ export async function POST(req: NextRequest) {
           ok: true,
           reportId: report.id,
           analysis,
-          createdAt: report.createdAt,
+          createdAt: report.createdAt.toISOString(),
         });
       } catch (err) {
         results.push({

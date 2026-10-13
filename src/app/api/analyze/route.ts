@@ -5,6 +5,7 @@ import { analyzeResume } from "@/lib/llm";
 import type { AnalysisResult } from "@/lib/types";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
@@ -78,64 +79,80 @@ export async function POST(req: NextRequest) {
       jobDescription: jobDescription.trim() || undefined,
     });
 
-    // Persist to DB
-    const resume = await db.resume.create({
-      data: {
-        fileName: finalFileName,
-        fileType,
-        fileSize,
-        text,
-        wordCount,
-      },
-    });
-
-    const report = await db.analysisReport.create({
-      data: {
-        resumeId: resume.id,
-        jobDescription: jobDescription.trim() || null,
-        atsScore: analysis.atsScore,
-        contentScore: analysis.scores.content,
-        formatScore: analysis.scores.format,
-        keywordScore: analysis.scores.keyword,
-        impactScore: analysis.scores.impact,
-        overallScore: analysis.overallScore,
-        summary: analysis.summary,
-        analysisJson: JSON.stringify({
-          strengths: analysis.strengths,
-          weaknesses: analysis.weaknesses,
-          skills: analysis.skills,
-        }),
-      },
-    });
-
-    if (analysis.skills.present.length || analysis.skills.missing.length || analysis.skills.recommended.length) {
-      const skillData = [
-        ...analysis.skills.present.map((name) => ({ name, type: "present" as const, category: "general" })),
-        ...analysis.skills.missing.map((name) => ({ name, type: "missing" as const, category: "general" })),
-        ...analysis.skills.recommended.map((name) => ({ name, type: "recommended" as const, category: "general" })),
-      ];
-      await db.skill.createMany({
-        data: skillData.map(({ name, type, category }) => ({ reportId: report.id, name, type, category })),
+    // Persist to DB (optional — Vercel/serverless filesystems are read-only,
+    // so analysis must still succeed even when writes fail).
+    let reportId: string | null = null;
+    let resumeId: string | null = null;
+    let persisted = true;
+    try {
+      const resume = await db.resume.create({
+        data: {
+          fileName: finalFileName,
+          fileType,
+          fileSize,
+          text,
+          wordCount,
+        },
       });
-    }
 
-    if (analysis.feedback.length) {
-      await db.feedback.createMany({
-        data: analysis.feedback.map((f) => ({
-          reportId: report.id,
-          category: f.category,
-          title: f.title,
-          message: f.message,
-          severity: f.severity,
-        })),
+      const report = await db.analysisReport.create({
+        data: {
+          resumeId: resume.id,
+          jobDescription: jobDescription.trim() || null,
+          atsScore: analysis.atsScore,
+          contentScore: analysis.scores.content,
+          formatScore: analysis.scores.format,
+          keywordScore: analysis.scores.keyword,
+          impactScore: analysis.scores.impact,
+          overallScore: analysis.overallScore,
+          summary: analysis.summary,
+          analysisJson: JSON.stringify({
+            strengths: analysis.strengths,
+            weaknesses: analysis.weaknesses,
+            skills: analysis.skills,
+          }),
+        },
       });
+
+      if (analysis.skills.present.length || analysis.skills.missing.length || analysis.skills.recommended.length) {
+        const skillData = [
+          ...analysis.skills.present.map((name) => ({ name, type: "present" as const, category: "general" })),
+          ...analysis.skills.missing.map((name) => ({ name, type: "missing" as const, category: "general" })),
+          ...analysis.skills.recommended.map((name) => ({ name, type: "recommended" as const, category: "general" })),
+        ];
+        await db.skill.createMany({
+          data: skillData.map(({ name, type, category }) => ({ reportId: report.id, name, type, category })),
+        });
+      }
+
+      if (analysis.feedback.length) {
+        await db.feedback.createMany({
+          data: analysis.feedback.map((f) => ({
+            reportId: report.id,
+            category: f.category,
+            title: f.title,
+            message: f.message,
+            severity: f.severity,
+          })),
+        });
+      }
+
+      reportId = report.id;
+      resumeId = resume.id;
+    } catch (dbErr) {
+      console.warn("[api/analyze] DB persist skipped:", dbErr);
+      persisted = false;
     }
 
     return NextResponse.json({
-      id: report.id,
-      resumeId: resume.id,
+      id: reportId,
+      resumeId,
       analysis,
-      createdAt: report.createdAt,
+      persisted,
+      createdAt: new Date().toISOString(),
+      // Echo the text so follow-up tabs work statelessly even when the
+      // next request lands on a fresh serverless instance.
+      resume: { text },
     });
   } catch (err) {
     console.error("[api/analyze] error:", err);

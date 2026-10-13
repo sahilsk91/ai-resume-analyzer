@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { readCache, rewriteKey } from "@/lib/local-cache";
 
 interface Rewrite {
   id: string;
@@ -31,9 +32,10 @@ interface BeforeAfterData {
 
 interface BeforeAfterPanelProps {
   reportId: string;
+  resumeText?: string;
 }
 
-export function BeforeAfterPanel({ reportId }: BeforeAfterPanelProps) {
+export function BeforeAfterPanel({ reportId, resumeText }: BeforeAfterPanelProps) {
   const [data, setData] = useState<BeforeAfterData | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -44,13 +46,27 @@ export function BeforeAfterPanel({ reportId }: BeforeAfterPanelProps) {
     try {
       const res = await fetch(`/api/reports/${reportId}/before-after`, { cache: "no-store" });
       const json = await res.json();
-      if (res.ok) setData(json);
+      if (res.ok && json.rewrites?.length) {
+        setData(json);
+        return;
+      }
+      // Stateless fallback: apply locally cached rewrites to the resume text.
+      const cached = readCache<Rewrite[]>(rewriteKey(reportId));
+      if (resumeText && cached && cached.length > 0) {
+        const post = await fetch(`/api/reports/${reportId}/before-after`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ originalText: resumeText, rewrites: cached }),
+        });
+        const stateless = await post.json();
+        if (post.ok) setData(stateless);
+      }
     } catch {
-      /* silent */
+      /* silent — empty state renders */
     } finally {
       setLoading(false);
     }
-  }, [reportId]);
+  }, [reportId, resumeText]);
 
   useEffect(() => {
     load();

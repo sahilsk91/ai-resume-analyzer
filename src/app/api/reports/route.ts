@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
@@ -28,9 +29,6 @@ export async function GET() {
     return NextResponse.json({ reports: data });
   } catch (err) {
     console.error("[api/reports] error:", err);
-    return NextResponse.json(
-      { error: "Failed to load reports." },
-      { status: 500 }
-    );
+    return NextResponse.json({ reports: [], warning: "History unavailable (database not writable)." });
   }
 }

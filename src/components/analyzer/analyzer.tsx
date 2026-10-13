@@ -8,6 +8,7 @@ import { ReportView } from "./report-view";
 import { HistoryList, type HistoryItem } from "./history-list";
 import { BatchUploadCard } from "./batch-upload-card";
 import { ComparisonPanel } from "./comparison-panel";
+import { readCache, writeCache, historyKey } from "@/lib/local-cache";
 import type { AnalysisResult } from "@/lib/types";
 
 interface ActiveReport {
@@ -37,18 +38,29 @@ export function Analyzer() {
   const [loadingReportId, setLoadingReportId] = useState<string | null>(null);
   const [mode, setMode] = useState<"single" | "batch" | "compare">("single");
 
-  // Load history on mount
+  // Load history on mount (server first, local mirror as fallback/merge)
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const res = await fetch("/api/reports", { cache: "no-store" });
         const data = await res.json();
-        if (!cancelled && data.reports) {
-          setHistory(data.reports);
+        if (!cancelled) {
+          const server: HistoryItem[] = data.reports ?? [];
+          const cached = readCache<HistoryItem[]>(historyKey()) ?? [];
+          const merged = [...server];
+          for (const c of cached) {
+            if (!merged.some((m) => m.id === c.id)) merged.push(c);
+          }
+          merged.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+          setHistory(merged);
+          if (server.length > 0) writeCache(historyKey(), merged.slice(0, 50));
         }
       } catch {
-        // silent
+        if (!cancelled) {
+          const cached = readCache<HistoryItem[]>(historyKey()) ?? [];
+          setHistory(cached);
+        }
       } finally {
         if (!cancelled) setHistoryLoading(false);
       }
@@ -86,29 +98,51 @@ export function Analyzer() {
         if (params.fileName) fd.append("fileName", params.fileName);
 
         const res = await fetch("/api/analyze", { method: "POST", body: fd });
-        const data = await res.json();
-        if (!res.ok) {
+        const text = await res.text();
+        let data: {
+          id?: string;
+          createdAt?: string;
+          analysis?: AnalysisResult;
+          resume?: { text?: string };
+          error?: string;
+        } = {};
+        try {
+          data = text ? (JSON.parse(text) as typeof data) : {};
+        } catch {
+          throw new Error(
+            res.status === 504 || res.status === 408
+              ? "The analysis took too long and timed out. Try a shorter resume or try again."
+              : "The server returned an unexpected response. Please try again."
+          );
+        }
+        if (!res.ok || !data.analysis) {
           throw new Error(data.error || "Analysis failed.");
         }
 
         const report: ActiveReport = {
-          id: data.id,
-          createdAt: data.createdAt,
+          id: data.id ?? `local-${Date.now()}`,
+          createdAt: data.createdAt ?? new Date().toISOString(),
           analysis: data.analysis,
-          resume: { text: params.resumeText || undefined },
+          resume: { text: params.resumeText || data.resume?.text },
         };
         setActive(report);
-        setHistory((h) => [
-          {
-            id: report.id,
-            fileName: report.analysis.fileName,
-            atsScore: report.analysis.atsScore,
-            overallScore: report.analysis.overallScore,
-            summary: report.analysis.summary,
-            createdAt: report.createdAt,
-          },
-          ...h.filter((x) => x.id !== report.id),
-        ]);
+        if (data.id) {
+          setHistory((h) => {
+            const next = [
+              {
+                id: report.id,
+                fileName: report.analysis.fileName,
+                atsScore: report.analysis.atsScore,
+                overallScore: report.analysis.overallScore,
+                summary: report.analysis.summary,
+                createdAt: report.createdAt,
+              },
+              ...h.filter((x) => x.id !== report.id),
+            ];
+            writeCache(historyKey(), next.slice(0, 50));
+            return next;
+          });
+        }
         toast.success("Analysis complete", {
           description: `ATS score: ${report.analysis.atsScore}/100`,
         });
@@ -147,7 +181,9 @@ export function Analyzer() {
 
   const handleDelete = useCallback(async (id: string) => {
     const prev = history;
-    setHistory((h) => h.filter((x) => x.id !== id));
+    const next = history.filter((x) => x.id !== id);
+    setHistory(next);
+    writeCache(historyKey(), next.slice(0, 50));
     if (active?.id === id) setActive(null);
     try {
       const res = await fetch(`/api/reports/${id}`, { method: "DELETE" });

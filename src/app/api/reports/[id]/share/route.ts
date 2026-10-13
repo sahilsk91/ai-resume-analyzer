@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { randomBytes } from "crypto";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 // GET — return the existing share token (if any) for this report
 export async function GET(
